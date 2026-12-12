@@ -870,10 +870,12 @@ function togDay(d){document.getElementById(`c${d}`).classList.toggle('exp')}
 
 function updSub(d){
   const sb=document.getElementById(`sb${d}`);if(!sb)return;
-  let t=0;document.querySelectorAll(`.erow[data-day="${d}"] .hrs`).forEach(i=>t+=parseFloat(i.value)||0);
+  const hrsInputs=document.querySelectorAll(`.erow[data-day="${d}"] .hrs`);
+  // Locked (submitted/approved) weeks show hours as text, not inputs, so total them from the saved entries.
+  let t=0;if(hrsInputs.length)hrsInputs.forEach(i=>t+=parseFloat(i.value)||0);else t=(cEntries||[]).filter(e=>e.day_index===d).reduce((s,e)=>s+(parseFloat(e.hours)||0),0);
   sb.innerHTML=t>0?`Day total: <strong>${t} hrs</strong>`:'';
   const bd=document.getElementById(`bd${d}`);if(bd){bd.textContent=t>0?`${t} hrs`:'—';bd.className=`dhrs${t===0?' z':''}`}
-  const pr=document.getElementById(`pr${d}`);if(pr){const codes=Array.from(document.querySelectorAll(`.erow[data-day="${d}"] .jc`)).map(i=>i.value).filter(Boolean).join(', ');pr.textContent=codes}
+  const pr=document.getElementById(`pr${d}`);if(pr&&hrsInputs.length){const codes=Array.from(document.querySelectorAll(`.erow[data-day="${d}"] .jc`)).map(i=>i.value).filter(Boolean).join(', ');pr.textContent=codes}
   document.getElementById(`c${d}`)?.classList.toggle('hh',t>0);
 }
 
