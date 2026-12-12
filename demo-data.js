@@ -79,6 +79,16 @@
  if(!p.p_user)return {data:copy(db.profiles.filter(w=>w.status==='active'&&w.id!==activeId&&db.timesheets.some(t=>t.user_id===w.id&&t.week_start===p.p_week))),error:null};
  const ts=db.timesheets.find(t=>t.user_id===p.p_user&&t.week_start===p.p_week);return {data:copy(db.timesheet_entries.filter(e=>e.timesheet_id===ts?.id&&e.day_index===p.p_day)),error:null};
  }
+ if(name==='save_timesheet_entries'){
+ const ts=db.timesheets.find(t=>t.id===p.p_timesheet&&t.user_id===activeId&&t.status==='draft');if(!ts)return {error:{message:'Only your own draft timesheet can be saved'}};
+ const list=Array.isArray(p.p_entries)?p.p_entries:[];
+ const dayIso=i=>{const d=new Date(ts.week_start+'T12:00:00');d.setDate(d.getDate()+i);return date(d)};
+ for(const e of list){if(!(e.day_index>=0&&e.day_index<=6))return {error:{message:'Invalid day'}};if(!((+e.hours||0)>=0&&(+e.hours||0)<=24))return {error:{message:'Hours must be between 0 and 24'}};
+  const iso=dayIso(e.day_index);if((+e.hours||0)>0&&db.vacation_requests.some(v=>v.user_id===activeId&&v.status==='approved'&&iso>=v.start_date&&iso<=v.end_date))return {error:{message:'You have approved time off on this day. Ask your manager to cancel it first.'}};}
+ db.timesheet_entries=db.timesheet_entries.filter(e=>e.timesheet_id!==ts.id);
+ list.forEach(e=>db.timesheet_entries.push({id:uid(),timesheet_id:ts.id,day_index:e.day_index,job_code:e.job_code||null,description:e.description||null,hours:+e.hours||0}));
+ ts.total_hours=list.reduce((s,e)=>s+(+e.hours||0),0);save();return {data:null,error:null};
+ }
  if(name==='request_vacation_cancellation'){const r=db.vacation_requests.find(r=>r.id===p.p_id&&r.user_id===activeId&&r.status==='approved');if(!r)return {error:{message:'Select your own approved vacation.'}};Object.assign(r,{cancellation_status:'pending',cancellation_reason:p.p_reason,cancellation_requested_at:new Date().toISOString(),updated_at:new Date().toISOString()});save();return {data:null,error:null}}
  return {error:{message:'Unsupported demo action'}};
  }};

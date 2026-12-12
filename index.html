@@ -314,6 +314,8 @@ thead th,.dtable th{font-size:12.5px}
 .dnote.pend{background:#f6f7f9;color:#4a5872;border:1px dashed #c4ccd8}
 .dcard.dayoff{background:#f7f9fc}
 .tcard.hidden-pay{display:none}
+#toast{white-space:normal;text-align:center;width:max-content;max-width:min(92vw,560px);line-height:1.4}
+@media(max-width:600px){#toast{bottom:96px}}
 .ddate,.dhrs{white-space:nowrap}
 @media(max-width:600px){.dtitle{flex-wrap:wrap;row-gap:4px}.dtag{margin-left:0;font-size:11.5px}}
 </style>
@@ -741,7 +743,7 @@ function fmtRange(a,b){const x=new Date(a),y=new Date(b);return fmtShort(x)+' â€
 function isoD(d){return d.toISOString().split('T')[0]}
 function show(id){document.getElementById(id).classList.remove('hidden')}
 function hide(id){document.getElementById(id).classList.add('hidden')}
-function toast(m,t=''){const e=document.getElementById('toast');e.textContent=m;e.className='show '+t;setTimeout(()=>e.className='',3000)}
+function toast(m,t='',ms=3000){const e=document.getElementById('toast');e.textContent=m;e.className='show '+t;clearTimeout(window.__toastT);window.__toastT=setTimeout(()=>e.className='',ms)}
 function msg(id,m,t){document.getElementById(id).innerHTML=m?`<div class="amsg ${t}">${escHtml(m)}</div>`:''}
 
 function swTab(t){
@@ -1097,12 +1099,19 @@ function setSaveStatus(state){
  const retry=document.getElementById('save-retry');if(retry)retry.classList.toggle('hidden',state!=='error');
 }
 function timesheetSnapshot(){return JSON.stringify({entries:collectE(),notes:document.getElementById('wnotes').value});}
+async function dropNewTimeOffDays(){
+  const cur=collectE();await loadDayInfo();
+  const removed=[...new Set(cur.filter(e=>dayLockedOff(e.day_index)&&(parseFloat(e.hours)||0)>0).map(e=>e.day_index))];
+  cEntries=cur.filter(e=>!dayLockedOff(e.day_index));
+  renderDays();updateTotals();
+  return removed;
+}
 async function savTS(){
  clearTimeout(svTimer);
  if(savePromise){const ok=await savePromise;if(!ok)return false;return isDirty?savTS():true;}
  if(cProfile?.role!=='worker')return false;
  if(cTS&&cTS.status!=='draft')return !isDirty;
- const snapshot=timesheetSnapshot(),{entries,notes}=JSON.parse(snapshot);
+ let snapshot=timesheetSnapshot(),{entries,notes}=JSON.parse(snapshot);
  const total=entries.reduce((s,e)=>s+(parseFloat(e.hours)||0),0);
  const week=new Date(cWeek),end=new Date(week);end.setDate(end.getDate()+6);
  saving=true;setSaveStatus('saving');
@@ -1110,8 +1119,15 @@ async function savTS(){
  try{
   if(!cTS){const {data,error}=await sb.from('timesheets').insert({user_id:cUser.id,week_start:isoD(week),week_end:isoD(end),total_hours:total,status:'draft',notes}).select().single();if(error)throw error;cTS=data;}
   else{const {error}=await sb.from('timesheets').update({total_hours:total,notes}).eq('id',cTS.id).eq('status','draft').select('id').single();if(error)throw error;}
-  const deleted=await sb.from('timesheet_entries').delete().eq('timesheet_id',cTS.id);if(deleted.error)throw deleted.error;
-  if(entries.length){const inserted=await sb.from('timesheet_entries').insert(entries.map(e=>({...e,timesheet_id:cTS.id})));if(inserted.error)throw inserted.error;}
+  // Save all entries in one all-or-nothing step: if it fails, the saved hours stay as they were.
+  let saved=await sb.rpc('save_timesheet_entries',{p_timesheet:cTS.id,p_entries:entries});
+  if(saved.error&&/approved time off/i.test(saved.error.message||'')){
+    const removed=await dropNewTimeOffDays();
+    snapshot=timesheetSnapshot();entries=JSON.parse(snapshot).entries;
+    saved=await sb.rpc('save_timesheet_entries',{p_timesheet:cTS.id,p_entries:entries});
+    if(!saved.error&&removed.length){const names=removed.map(d=>{const dt=new Date(cWeek);dt.setDate(dt.getDate()+d);return DAYS[d]+' '+fmtShort(dt)}).join(' and ');toast('Your manager approved time off on '+names+'. Hours for '+(removed.length>1?'those days':'that day')+' were removed. Everything else is saved.','ok',9000);}
+  }
+  if(saved.error)throw saved.error;
   cEntries=entries;isDirty=timesheetSnapshot()!==snapshot;
   setSaveStatus(isDirty?'unsaved':'saved');return true;
  }catch(e){isDirty=true;setSaveStatus('error');toast('Save failed: '+e.message,'er');return false;}
