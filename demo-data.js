@@ -1,6 +1,8 @@
 /* Fictional demo records only. This adapter never connects to Supabase. */
 (function(){
  const STORE='warren-electric-office-demo-v1';
+ // Bump this whenever the fake data changes so every browser loads the new data automatically.
+ const DATA_VERSION='2026-12-12a';
  const date=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const plus=(d,n)=>{const v=new Date(d);v.setDate(v.getDate()+n);return v};
  const today=new Date();today.setHours(12,0,0,0);
@@ -48,14 +50,14 @@
  }
  return db;
  }
- let db;try{const saved=JSON.parse(localStorage.getItem(STORE)||'null');db=saved?.seedDate===date(today)?saved.db:null}catch(e){}if(!db)db=seed();
+ let db;try{const saved=JSON.parse(localStorage.getItem(STORE)||'null');db=saved?.seedDate===date(today)&&saved?.version===DATA_VERSION?saved.db:null}catch(e){}if(!db)db=seed();
  if(!db.title_change_requests){db.title_change_requests=[];db.profiles.filter(x=>x.status==='pending'&&['journeyman','master_electrician'].includes(x.company_role)).forEach((x,i)=>{db.title_change_requests.push({id:'demo-title-'+i,user_id:x.id,requested_role:x.company_role,license_number:(x.company_role==='journeyman'?'J-':'M-')+(4100+i),license_state:'Kentucky',license_expires:(today.getFullYear()+2)+'-06-30',photo_path:null,status:'pending',created_at:new Date().toISOString()});x.company_role='apprentice';});}if(!db.files)db.files={};
  if(!db.company_holidays){const hol=y=>{const d=(m,day)=>new Date(y,m,day,12),nth=(m,dow,n)=>{const x=d(m,1);x.setDate(1+((dow-x.getDay()+7)%7)+(n-1)*7);return x},last=(m,dow)=>{const x=new Date(y,m+1,0,12);x.setDate(x.getDate()-((x.getDay()-dow+7)%7));return x},tg=nth(10,4,4),tf=new Date(tg);tf.setDate(tf.getDate()+1);
   return [[d(0,1),"New Year's Day"],[last(4,1),'Memorial Day'],[d(6,4),'Independence Day'],[nth(8,1,1),'Labor Day'],[tg,'Thanksgiving'],[tf,'Day after Thanksgiving'],[d(11,24),'Christmas Eve'],[d(11,25),'Christmas Day']].filter(([dt])=>dt.getDay()!==0&&dt.getDay()!==6).map(([dt,name])=>({holiday_date:date(dt),name,hours:8,created_at:new Date().toISOString()}))};
   db.company_holidays=hol(today.getFullYear());}
 
  let activeId='demo-manager';
- const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({seedDate:date(today),db}))}catch(e){}};
+ const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({seedDate:date(today),version:DATA_VERSION,db}))}catch(e){}};
  const copy=v=>JSON.parse(JSON.stringify(v));const uid=()=> 'demo-'+crypto.randomUUID();
  const listeners=[];const profile=()=>db.profiles.find(p=>p.id===activeId);
  const user=()=>activeId?{id:activeId,email:profile().email,user_metadata:copy(profile())}:null;
