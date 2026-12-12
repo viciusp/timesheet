@@ -29,6 +29,7 @@
  const overtime=db.timesheets.find(t=>t.user_id==='demo-worker-3'&&t.week_start===date(current));
  const sat=db.timesheet_entries.find(e=>e.timesheet_id===overtime.id&&e.day_index===6);sat.hours-=4;db.timesheet_entries.push({id:overtime.id+'-sat',timesheet_id:overtime.id,day_index:2,job_code:'5608',description:'Saturday emergency call',hours:4});
  function vacation(i,offset,length,status,type='vacation',extra={}){
+ const s0=plus(today,offset),shift=s0.getDay()===6?2:s0.getDay()===0?1:0;offset+=shift;
  const n=db.vacation_requests.length;db.vacation_requests.push({id:'demo-vac-'+n,user_id:'demo-worker-'+i,start_date:date(plus(today,offset)),end_date:date(plus(today,offset+length-1)),request_type:type,notes:['Family trip to the land of unplugged phones','Camping: trading circuits for campfires','Visiting the grandkids','A very important beach inspection'][n%4],status,manager_note:status==='rejected'?'Crew coverage is needed that week. Please choose another date.':status==='approved'?'Approved — enjoy your time off.':null,created_at:stamp(-14+n%5),updated_at:stamp(-3),decided_at:status==='pending'?null:stamp(-3),decided_by:status==='pending'?null:'demo-manager',cancellation_status:null,...extra});
  }
  vacation(0,0,2,'approved');vacation(1,7,5,'approved');vacation(2,7,5,'approved');vacation(3,9,4,'pending');vacation(4,8,5,'pending');vacation(5,14,5,'rejected');vacation(6,21,3,'approved');
