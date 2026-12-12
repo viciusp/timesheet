@@ -232,7 +232,28 @@ input.hrs[type="number"]{-moz-appearance:textfield;appearance:textfield}</style>
  .badd,.btn,.bsm,.atab,.mtab{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
-</style><style>#demo-toolbar{position:fixed;top:0;left:0;right:0;z-index:150;background:#fff6cc;border-bottom:2px solid #e2c53a;color:#142641;padding:10px 18px;box-shadow:0 2px 8px #14264115;font-size:13px}#demo-toolbar>div:first-child{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#demo-toolbar strong{letter-spacing:.03em}.demo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.demo-controls select{background:white;border:1px solid #bca55c;border-radius:7px;padding:8px;min-height:40px;max-width:100%;color:#142641}.demo-controls button,.demo-controls summary{background:white;border:1px solid #bca55c;border-radius:7px;padding:8px 12px;cursor:pointer;min-height:40px;color:#142641}.demo-guide{position:absolute;right:12px;top:100%;max-height:65vh;overflow:auto;background:white;padding:20px;box-shadow:0 8px 30px #14264130;border:1px solid #e2c53a;border-radius:10px;width:min(480px,calc(100vw - 24px));line-height:1.5}.demo-guide p{margin:10px 0}#app .topbar{top:var(--demo-height,106px)}body{padding-top:var(--demo-height,106px)}#loading{top:var(--demo-height,106px)}@media(max-width:600px){#demo-toolbar{padding:8px 12px;font-size:12px}.demo-controls{gap:6px}.demo-controls select{font-size:14px!important;flex:1;min-width:160px}.demo-controls label{width:100%}.demo-controls button,.demo-controls summary{font-size:12px;min-height:40px}.demo-guide{top:100%}}@media print{#demo-toolbar{display:none}body{padding-top:0}}</style></head>
+</style><style>#demo-toolbar{position:fixed;top:0;left:0;right:0;z-index:150;background:#fff6cc;border-bottom:2px solid #e2c53a;color:#142641;padding:10px 18px;box-shadow:0 2px 8px #14264115;font-size:13px}#demo-toolbar>div:first-child{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#demo-toolbar strong{letter-spacing:.03em}.demo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.demo-controls select{background:white;border:1px solid #bca55c;border-radius:7px;padding:8px;min-height:40px;max-width:100%;color:#142641}.demo-controls button,.demo-controls summary{background:white;border:1px solid #bca55c;border-radius:7px;padding:8px 12px;cursor:pointer;min-height:40px;color:#142641}.demo-guide{position:absolute;right:12px;top:100%;max-height:65vh;overflow:auto;background:white;padding:20px;box-shadow:0 8px 30px #14264130;border:1px solid #e2c53a;border-radius:10px;width:min(480px,calc(100vw - 24px));line-height:1.5}.demo-guide p{margin:10px 0}#app .topbar{top:var(--demo-height,106px)}body{padding-top:var(--demo-height,106px)}#loading{top:var(--demo-height,106px)}@media(max-width:600px){#demo-toolbar{padding:8px 12px;font-size:12px}.demo-controls{gap:6px}.demo-controls select{font-size:14px!important;flex:1;min-width:160px}.demo-controls label{width:100%}.demo-controls button,.demo-controls summary{font-size:12px;min-height:40px}.demo-guide{top:100%}}@media print{#demo-toolbar{display:none}body{padding-top:0}}</style><style id="phone-polish">
+#wdock{display:none}
+@media(max-width:600px){
+ .topbar{position:static}
+ #worker-view .view-intro small,#worker-view .intro-mark{display:none}
+ #worker-view .view-intro{margin-bottom:16px}
+ #worker-view .view-intro h1{margin-top:0}
+ #worker-view .view-intro p{max-width:none;font-size:15px;color:#142641;font-weight:600}
+ #worker-view .view-intro p.due-late{color:#b42318}
+ #worker-view .wrap{padding-bottom:112px}
+ #wdock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#142641;color:#fff;box-shadow:0 -4px 16px rgba(20,38,65,.2)}
+ #wdock .dk-hrs{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+ #wdock .dk-hrs small{font-size:15px;font-weight:600;margin-left:3px}
+ #wdock .dk-lbl{font-size:13px;color:#c9d3e3;margin-top:4px}
+ #wdock .dk-lbl b{color:#ffe16b;font-weight:700}
+ #wdock button{min-height:50px;padding:0 22px;border:0;border-radius:10px;background:#f5d438;color:#142641;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+ #wdock button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+ #wdock .dk-state{font-weight:700;font-size:15px;color:#c9d3e3}
+}
+@media print{#wdock{display:none!important}}
+</style>
+</head>
 <body><aside id="demo-toolbar" aria-label="Demo controls"><div><strong>⚡ OFFICE DEMO</strong><span>Fictional people · Changes stay in this browser · No real accounts or messages</span></div><div class="demo-controls"><label for="demo-person">View as</label><select id="demo-person"></select><button id="demo-reset">Reset demo</button><details><summary>What to try</summary><div class="demo-guide"><strong>Manager walkthrough</strong><p>Timesheets: view submitted work, approve it, or return it with a correction note. Expand the missing-submission list.</p><p>Workers: edit a hire date or annual vacation allowance. Pending Approval: review three new applicants.</p><p>Vacation Requests: approve/deny requests, edit an approved request, or decide a cancellation. Calendar: see overlapping leave.</p><strong>Worker walkthrough</strong><p>Switch to Phil A. Panel for a correction request, Meg A. Watt for a draft, Gus Fuse for a blank week, or Chip Circuit for a pending cancellation.</p><p>Try Quick Fill, save hours, submit a week, or request time off. Switch back to Connie Circuit to see the manager side.</p><p>Reset demo restores all fictional records. All dates are relative to today.</p></div></details></div></aside>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
 
@@ -291,7 +312,7 @@ input.hrs[type="number"]{-moz-appearance:textfield;appearance:textfield}</style>
     </div>
   </div>
 
-  <div id="worker-view" class="hidden">
+  <div id="worker-view" class="hidden"><div id="wdock" role="region" aria-label="This week"><div><div class="dk-hrs"><span id="dk-tot">0</span><small>hrs</small></div><div class="dk-lbl" id="dk-lbl">this week</div></div><div id="dk-act"></div></div>
     <div class="wrap"><header class="view-intro"><div><small>YOUR WORKWEEK, AT A GLANCE</small><h1>My timesheet</h1><p>Log your hours. Stay on track. Make every day count.</p></div><div class="intro-mark" aria-hidden="true">ϟ</div></header>
       <div class="wnav">
         <button class="wnbtn" onclick="chWeek(-1)">‹</button>
@@ -750,7 +771,7 @@ async function loadUser(user){
   cProfile=prof;
   hide('loading');show('app');
   document.getElementById('tname').textContent=prof.full_name||prof.username;
-  const rp=document.getElementById('trole');rp.textContent=prof.company_role||prof.role;rp.className=`rpill ${prof.role}`;
+  const rp=document.getElementById('trole');rp.textContent=roleLabel(prof.company_role||prof.role);rp.className=`rpill ${prof.role}`;
   // Always hide all views first before showing the right one
   hide('manager-view');hide('worker-view');hide('pending-view');
   if(prof.status!=='active'){rp.textContent=prof.status||'pending';rp.className='rpill pending';show('pending-view');return}
@@ -865,11 +886,32 @@ function updateTotals(){
   document.getElementById('tot').textContent=t;
   document.getElementById('reg').textContent=Math.min(t,40);
   document.getElementById('ovt').textContent=Math.max(0,t-40);
+  updDock();
 }
+function roleLabel(v){const m={apprentice:'Apprentice',journeyman:'Journeyman',master_electrician:'Master Electrician',helper:'Helper',foreman:'Foreman',manager:'Manager',worker:'Worker'};return m[v]||String(v||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
+function updDock(){
+  const tot=document.getElementById('dk-tot');if(!tot)return;
+  const t=parseFloat(document.getElementById('tot')?.textContent)||0,ot=Math.max(0,t-40);
+  tot.textContent=t;
+  document.getElementById('dk-lbl').innerHTML=ot>0?'this week, <b>'+ot+' overtime</b>':'this week';
+  const act=document.getElementById('dk-act'),s=cTS?.status||'draft';
+  if(s==='draft')act.innerHTML='<button type="button" onclick="subTS()">'+(cTS?.correction_note?'Resubmit week':'Submit week')+'</button>';
+  else act.innerHTML='<span class="dk-state">'+(s==='approved'?'Approved':'Submitted')+'</span>';
+}
+function updDue(){
+  const p=document.querySelector('#worker-view .view-intro p');if(!p||!cWeek)return;
+  const s=cTS?.status||'draft',due=new Date(wkStart(cWeek));due.setDate(due.getDate()+7);
+  const day=due.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  const late=s==='draft'&&payrollDeadlinePassed(wkStart(cWeek));
+  p.classList.toggle('due-late',late);
+  p.textContent=s==='approved'?'Approved by your manager.':s==='submitted'?'Submitted. Waiting for your manager to review it.':cTS?.correction_note?'Returned by your manager. Fix it and resubmit.':late?'Overdue: this week was due '+day+' at 1 p.m.':'Due '+day+' at 1 p.m.';
+}
+
 
 function updateWSBadge(){
   const b=document.getElementById('wsbadge'),s=cTS?.status||'draft';
   b.textContent=timesheetStatusLabel(cTS);b.className=`wsbadge ${s}`;
+  updDock();updDue();
 }
 
 function renderActs(){
@@ -1120,7 +1162,7 @@ async function loadMgr(){
   const wktb=document.getElementById('wktbody');
   wktb.innerHTML=!(workers?.length)?'<tr><td colspan="4" class="empty">No active workers yet.</td></tr>':
     workers.map(w=>`<tr>
-      <td><strong>${escHtml(w.full_name||w.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(w.company_role||'helper')}</span></td>
+      <td><strong>${escHtml(w.full_name||w.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(w.company_role||'helper'))}</span></td>
       <td style="color:var(--mut);font-size:.82rem">${escHtml(w.email||w.username)}<br>${escHtml(formatPhone(w.phone))}</td>
       <td>Active</td><td style="color:var(--mut);font-size:.78rem">${w.hire_date?new Date(w.hire_date+'T12:00:00').toLocaleDateString():'Not set'}</td>${workerVacationCells(w,balanceRequests||[],balanceError)}
       <td><div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1131,7 +1173,7 @@ async function loadMgr(){
   const patb=document.getElementById('patbody');
   patb.innerHTML=!(pending?.length)?'<tr><td colspan="4" class="empty">No pending approvals.</td></tr>':
     pending.map(u=>`<tr>
-      <td><strong>${escHtml(u.full_name||u.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(u.company_role||'helper')}</span></td>
+      <td><strong>${escHtml(u.full_name||u.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(u.company_role||'helper'))}</span></td>
       <td style="color:var(--mut);font-size:.82rem">${escHtml(u.email||u.username)}<br>${escHtml(formatPhone(u.phone))}</td>
       <td style="color:var(--mut);font-size:.78rem">${new Date(u.created_at).toLocaleDateString()}</td>
       <td><div style="display:flex;gap:6px">
@@ -1340,7 +1382,7 @@ async function loadPayroll(){
   document.getElementById('pr-ot').textContent=fmtMoneyHours(overtime);
   tb.innerHTML=!payrollRows.length?'<tr><td colspan="6" class="empty">No timesheets found for this week.</td></tr>':payrollRows.map(r=>`<tr>
     <td><strong>${escHtml(r.employee)}</strong></td>
-    <td style="color:var(--mut);text-transform:capitalize">${escHtml(r.role)}</td>
+    <td style="color:var(--mut);text-transform:capitalize">${escHtml(roleLabel(r.role))}</td>
     <td>${fmtMoneyHours(r.regular)}</td>
     <td style="color:${r.overtime>0?'var(--red)':'var(--mut)'}">${r.overtime>0?fmtMoneyHours(r.overtime):'—'}</td>
     <td><strong>${fmtMoneyHours(r.total)}</strong></td>
@@ -1455,7 +1497,7 @@ async function loadManagerVacations(){
   if(error){tb.innerHTML=`<tr><td colspan="6" class="empty">${error.message}. Run vacation_requests SQL first.</td></tr>`;managerVacationRows=[];return;}
   managerVacationRows=data||[];
   tb.innerHTML=!managerVacationRows.length?'<tr><td colspan="6" class="empty">No vacation requests yet.</td></tr>':managerVacationRows.map(r=>`<tr>
-    <td><strong>${escHtml(r.worker?.full_name||'—')}</strong><br><span style="color:var(--mut);font-size:.75rem;text-transform:capitalize">${escHtml(r.worker?.company_role||'')}</span></td>
+    <td><strong>${escHtml(r.worker?.full_name||'—')}</strong><br><span style="color:var(--mut);font-size:.75rem;text-transform:capitalize">${escHtml(roleLabel(r.worker?.company_role||''))}</span></td>
     <td>${fmtVacRange(r)}</td>
     <td style="text-transform:capitalize;color:var(--mut)">${escHtml(r.request_type||'vacation')}</td>
     <td><span class="sbadge ${r.status}">${r.status}</span></td>
