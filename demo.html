@@ -459,7 +459,7 @@ thead th,.dtable th{font-size:12.5px}
         <div class="twrap"><table><thead><tr><th>Worker</th><th>Week</th><th>Total Hrs</th><th>OT</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tstbody"></tbody></table></div>
       </div>
       <div id="wk-panel" class="hidden">
-        <div class="stitle">All Workers</div><p class="hint" style="margin-bottom:14px">Vacation balance: January–December of the current year. Weekdays only; approved past and future vacation is deducted. Pending requests are shown separately. Holidays count as weekdays; PTO, sick and unpaid leave are separate.</p>
+        <div class="stitle">All Workers</div><p class="hint" style="margin-bottom:14px">Vacation balance: January–December of the current year. Weekdays only; approved past and future vacation is deducted. Pending requests are shown separately. Paid holidays are not deducted. Unpaid, sick and other days off are separate.</p>
         <div class="twrap"><table><thead><tr><th>Name</th><th>Email / Phone</th><th>Status</th><th>Date hired</th><th>Annual allowance</th><th>Approved / booked</th><th>Available</th><th>Pending</th><th>Actions</th></tr></thead><tbody id="wktbody"></tbody></table></div>
       </div>
       <div id="pa-panel" class="hidden">
@@ -486,11 +486,13 @@ thead th,.dtable th{font-size:12.5px}
           </div>
         </div>
         <div class="tbar">
-          <div class="tcard acc"><div class="tl">Total Hours</div><div class="tv" id="pr-total">0</div></div>
+          <div class="tcard acc"><div class="tl">Total Paid Hours</div><div class="tv" id="pr-total">0</div></div>
           <div class="tcard grn"><div class="tl">Regular Hours</div><div class="tv" id="pr-regular">0</div></div>
           <div class="tcard red"><div class="tl">Overtime Hours</div><div class="tv" id="pr-ot">0</div></div>
+          <div class="tcard"><div class="tl">Vacation Hours</div><div class="tv" id="pr-vac">0</div></div>
+          <div class="tcard"><div class="tl">Holiday Hours</div><div class="tv" id="pr-hol">0</div></div>
         </div>
-        <div class="twrap"><table><thead><tr><th>Employee</th><th>Role</th><th>Regular</th><th>OT</th><th>Total</th><th>Status</th></tr></thead><tbody id="prtbody"></tbody></table></div>
+        <div class="twrap"><table><thead><tr><th>Employee</th><th>Role</th><th>Regular</th><th>OT</th><th>Vacation</th><th>Holiday</th><th>Total paid</th><th>Status</th></tr></thead><tbody id="prtbody"></tbody></table></div>
         <p class="hint">Overtime is calculated after 40 total hours per week. CSV includes week start and week end as the report title.</p>
       </div>
       <div id="vr-panel" class="hidden">
@@ -1187,6 +1189,13 @@ async function loadAuditLog(){
   </tr>`).join('');
 }
 
+let knownHolidays=new Set(),holidaysLoaded=false;
+async function ensureHolidays(){
+  if(holidaysLoaded)return;
+  const y=new Date().getFullYear();
+  const{data,error}=await sb.from('company_holidays').select('holiday_date').gte('holiday_date',(y-1)+'-01-01').lte('holiday_date',(y+1)+'-12-31');
+  if(!error){knownHolidays=new Set((data||[]).map(h=>h.holiday_date));holidaysLoaded=true;}
+}
 function vacationBalance(allowance,requests,year=new Date().getFullYear()){
  const approved=new Set(),pending=new Set();
  for(const r of requests){
@@ -1197,7 +1206,7 @@ function vacationBalance(allowance,requests,year=new Date().getFullYear()){
   for(;!isNaN(date)&&date.getFullYear()===year;date.setDate(date.getDate()+1)){
    const key=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
    if(key>end)break;
-   if(date.getDay()!==0&&date.getDay()!==6)(r.status==='approved'?approved:pending).add(key);
+   if(date.getDay()!==0&&date.getDay()!==6&&!knownHolidays.has(key))(r.status==='approved'?approved:pending).add(key);
   }
  }
  for(const key of approved)pending.delete(key);
@@ -1219,6 +1228,7 @@ function payrollDeadlinePassed(week,now=new Date()){
 function showMissingTimesheets(){mTab('ts');const box=document.getElementById('missing-timesheets');box.open=true;box.scrollIntoView({behavior:'smooth',block:'start'});}
 
 async function loadMgr(){
+  await ensureHolidays();
   const{data:workers,error:workersError}=await sb.from('profiles').select('*').eq('role','worker').eq('status','active').order('full_name');
   mgrWorkers=workers||[];
   const{data:pending}=await sb.from('profiles').select('*').eq('status','pending');
@@ -1374,14 +1384,14 @@ async function addHoliday(){
   if(error)return msg('ho-msg',error.code==='23505'?'That date is already on the list.':'Could not add the holiday: '+error.message,'err');
   await logAudit('holiday_added','holiday',null,name,{date,hours});
   document.getElementById('ho-date').value='';document.getElementById('ho-name').value='';document.getElementById('ho-hours').value='8';
-  msg('ho-msg','Added '+name+'.','ok');hoYearSel=Number(date.slice(0,4));loadHolidays();
+  holidaysLoaded=false;msg('ho-msg','Added '+name+'.','ok');hoYearSel=Number(date.slice(0,4));loadHolidays();
 }
 async function removeHoliday(date,name){
   if(!confirm('Remove '+name+' ('+fmtD(date)+') from paid holidays?'))return;
   const{error}=await sb.from('company_holidays').delete().eq('holiday_date',date);
   if(error)return msg('ho-msg','Could not remove the holiday: '+error.message,'err');
   await logAudit('holiday_removed','holiday',null,name,{date});
-  msg('ho-msg','Removed '+name+'.','ok');loadHolidays();
+  holidaysLoaded=false;msg('ho-msg','Removed '+name+'.','ok');loadHolidays();
 }
 async function addUsualHolidays(){
   const y=hoYearSel;
@@ -1397,7 +1407,7 @@ async function addUsualHolidays(){
     await logAudit('holidays_added','holiday',null,'Usual holidays '+y,{added:add.map(h=>h.name).join(', ')});}
   let text=add.length?'Added '+add.length+' holiday'+(add.length===1?'':'s')+' for '+y+'.':'All the usual weekday holidays for '+y+' are already on the list.';
   if(weekend.length)text+=' Not added because they fall on a weekend: '+weekend.join(', ')+'. If Warren gives a weekday off instead, add it below.';
-  msg('ho-msg',text,add.length?'ok':'info');loadHolidays();
+  holidaysLoaded=false;msg('ho-msg',text,add.length?'ok':'info');loadHolidays();
 }
 
 
@@ -1556,40 +1566,51 @@ async function loadPayroll(){
   const tb=document.getElementById('prtbody');
   if(!tb) return;
   document.getElementById('pr-week-label').textContent=`Week: ${payrollTitle()}`;
-  tb.innerHTML='<tr><td colspan="6" class="empty">Loading payroll...</td></tr>';
-  const {data,error}=await sb.from('timesheets')
-    .select('id,week_start,week_end,total_hours,status,profiles(full_name,company_role)')
-    .eq('week_start',isoD(mPayrollWeek))
-    .order('created_at',{ascending:false});
-  if(error){
-    tb.innerHTML=`<tr><td colspan="6" class="empty">${error.message}</td></tr>`;
-    payrollRows=[];
-    return;
-  }
-  payrollRows=(data||[]).map(ts=>{
-    const total=parseFloat(ts.total_hours)||0;
-    const regular=Math.min(40,total);
-    const overtime=Math.max(0,total-40);
-    return {
-      employee:ts.profiles?.full_name||'—',
-      role:ts.profiles?.company_role||'helper',
-      regular,overtime,total,
-      status:ts.status||'draft'
-    };
-  }).sort((a,b)=>a.employee.localeCompare(b.employee));
-  const total=payrollRows.reduce((s,r)=>s+r.total,0);
-  const regular=payrollRows.reduce((s,r)=>s+r.regular,0);
-  const overtime=payrollRows.reduce((s,r)=>s+r.overtime,0);
-  document.getElementById('pr-total').textContent=fmtMoneyHours(total);
-  document.getElementById('pr-regular').textContent=fmtMoneyHours(regular);
-  document.getElementById('pr-ot').textContent=fmtMoneyHours(overtime);
-  tb.innerHTML=!payrollRows.length?'<tr><td colspan="6" class="empty">No timesheets found for this week.</td></tr>':payrollRows.map(r=>`<tr>
+  tb.innerHTML='<tr><td colspan="8" class="empty">Loading payroll...</td></tr>';
+  const ws=isoLocal(new Date(mPayrollWeek)),weD=new Date(mPayrollWeek);weD.setDate(weD.getDate()+6);const we=isoLocal(weD);
+  const [tsRes,profRes,holRes,vacRes]=await Promise.all([
+    sb.from('timesheets').select('id,user_id,week_start,week_end,total_hours,status,profiles(full_name,company_role)').eq('week_start',isoD(mPayrollWeek)).order('created_at',{ascending:false}),
+    sb.from('profiles').select('id,full_name,username,company_role,role,status').eq('status','active'),
+    sb.from('company_holidays').select('*').gte('holiday_date',ws).lte('holiday_date',we),
+    sb.from('vacation_requests').select('user_id,start_date,end_date,request_type,status').eq('status','approved').lte('start_date',we).gte('end_date',ws)
+  ]);
+  const error=tsRes.error||profRes.error||holRes.error||vacRes.error;
+  if(error){tb.innerHTML=`<tr><td colspan="8" class="empty">${escHtml(error.message)}</td></tr>`;payrollRows=[];return;}
+  const days=[];for(let i=0;i<7;i++){const d=new Date(mPayrollWeek);d.setDate(d.getDate()+i);days.push({iso:isoLocal(d),weekend:d.getDay()===0||d.getDay()===6});}
+  const holByDate=Object.fromEntries((holRes.data||[]).map(h=>[h.holiday_date,Number(h.hours)||0]));
+  const latest={};for(const ts of (tsRes.data||[]))if(!latest[ts.user_id])latest[ts.user_id]=ts;
+  const people={};for(const p of (profRes.data||[]))people[p.id]=p;
+  const ids=new Set([...Object.keys(latest),...(profRes.data||[]).filter(p=>p.role==='worker').map(p=>p.id)]);
+  payrollRows=[...ids].map(uid=>{
+    const ts=latest[uid],p=people[uid]||{};
+    const work=parseFloat(ts?.total_hours)||0;
+    let holiday=0,vacation=0;
+    if(p.status==='active'||ts){
+      for(const d of days){
+        if(holByDate[d.iso]!=null){holiday+=holByDate[d.iso];continue;}
+        if(d.weekend)continue;
+        if((vacRes.data||[]).some(v=>v.user_id===uid&&['vacation','pto'].includes(v.request_type||'vacation')&&d.iso>=v.start_date&&d.iso<=v.end_date))vacation+=8;
+      }
+    }
+    const regular=Math.min(40,work),overtime=Math.max(0,work-40);
+    return {employee:ts?.profiles?.full_name||p.full_name||p.username||'—',role:ts?.profiles?.company_role||p.company_role||'helper',regular,overtime,vacation,holiday,work,total:work+vacation+holiday,status:ts?.status||'none'};
+  }).filter(r=>r.total>0||r.status!=='none').sort((a,b)=>a.employee.localeCompare(b.employee));
+  const sum=k=>payrollRows.reduce((s,r)=>s+r[k],0);
+  document.getElementById('pr-total').textContent=fmtMoneyHours(sum('total'));
+  document.getElementById('pr-regular').textContent=fmtMoneyHours(sum('regular'));
+  document.getElementById('pr-ot').textContent=fmtMoneyHours(sum('overtime'));
+  document.getElementById('pr-vac').textContent=fmtMoneyHours(sum('vacation'));
+  document.getElementById('pr-hol').textContent=fmtMoneyHours(sum('holiday'));
+  const dash=v=>v>0?fmtMoneyHours(v):'—';
+  tb.innerHTML=!payrollRows.length?'<tr><td colspan="8" class="empty">No timesheets or paid time off for this week.</td></tr>':payrollRows.map(r=>`<tr>
     <td><strong>${escHtml(r.employee)}</strong></td>
-    <td style="color:var(--mut);text-transform:capitalize">${escHtml(roleLabel(r.role))}</td>
+    <td style="color:var(--mut)">${escHtml(roleLabel(r.role))}</td>
     <td>${fmtMoneyHours(r.regular)}</td>
-    <td style="color:${r.overtime>0?'var(--red)':'var(--mut)'}">${r.overtime>0?fmtMoneyHours(r.overtime):'—'}</td>
+    <td style="color:${r.overtime>0?'var(--red)':'var(--mut)'}">${dash(r.overtime)}</td>
+    <td>${dash(r.vacation)}</td>
+    <td>${dash(r.holiday)}</td>
     <td><strong>${fmtMoneyHours(r.total)}</strong></td>
-    <td><span class="sbadge ${r.status}">${r.status}</span>${cancellationDescription(r)}</td>
+    <td>${r.status==='none'?'<span class="sbadge draft">No timesheet</span>':`<span class="sbadge ${escHtml(r.status)}">${escHtml(r.status)}</span>`}</td>
   </tr>`).join('');
 }
 function csvSafe(v){return `"${String(v??'').replace(/"/g,'""')}"`}
@@ -1597,19 +1618,21 @@ async function exportPayrollCSV(){
   if(!payrollRows.length) await loadPayroll();
   if(!payrollRows.length) return toast('No payroll data for this week','er');
   let csv=`Payroll Export - Week ${payrollTitle()}\n`;
-  csv+='Employee,Role,Regular Hours,Overtime Hours,Total Hours,Status\n';
+  csv+='Employee,Role,Regular Hours,Overtime Hours,Vacation Hours,Holiday Hours,Total Paid Hours,Status\n';
   payrollRows.forEach(r=>{
-    csv += [r.employee,r.role,fmtMoneyHours(r.regular),fmtMoneyHours(r.overtime),fmtMoneyHours(r.total),r.status].map(csvSafe).join(',')+'\n';
+    csv += [r.employee,roleLabel(r.role),fmtMoneyHours(r.regular),fmtMoneyHours(r.overtime),fmtMoneyHours(r.vacation),fmtMoneyHours(r.holiday),fmtMoneyHours(r.total),r.status==='none'?'No timesheet':r.status].map(csvSafe).join(',')+'\n';
   });
   const total=payrollRows.reduce((s,r)=>s+r.total,0);
   const regular=payrollRows.reduce((s,r)=>s+r.regular,0);
   const overtime=payrollRows.reduce((s,r)=>s+r.overtime,0);
-  csv += `\nTotals,,${fmtMoneyHours(regular)},${fmtMoneyHours(overtime)},${fmtMoneyHours(total)},\n`;
+  const vacation=payrollRows.reduce((s,r)=>s+r.vacation,0);
+  const holiday=payrollRows.reduce((s,r)=>s+r.holiday,0);
+  csv += `\nTotals,,${fmtMoneyHours(regular)},${fmtMoneyHours(overtime)},${fmtMoneyHours(vacation)},${fmtMoneyHours(holiday)},${fmtMoneyHours(total)},\n`;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download=`payroll_${isoD(mPayrollWeek)}_to_${isoD(payrollWeekEnd())}.csv`;
   a.click();
-  await logAudit('payroll_exported','payroll',isoD(mPayrollWeek),`Payroll ${payrollTitle()}`,{week_start:isoD(mPayrollWeek),week_end:isoD(payrollWeekEnd()),workers:payrollRows.length,total_hours:fmtMoneyHours(total),regular_hours:fmtMoneyHours(regular),overtime_hours:fmtMoneyHours(overtime)});
+  await logAudit('payroll_exported','payroll',null,`Payroll ${payrollTitle()}`,{week_start:isoD(mPayrollWeek),week_end:isoD(payrollWeekEnd()),workers:payrollRows.length,total_hours:fmtMoneyHours(total),regular_hours:fmtMoneyHours(regular),overtime_hours:fmtMoneyHours(overtime)});
   toast('Payroll CSV downloaded ✓','ok');
 }
 
@@ -1688,6 +1711,7 @@ async function decideVacationCancellation(id,approve){
 }
 
 async function loadMyVacations(){
+  await ensureHolidays();
   const tb=document.getElementById('my-vtbody');
   if(!tb||!cUser) return;
   tb.innerHTML='<tr><td colspan="5" class="empty">Loading your time off...</td></tr>';
@@ -1992,7 +2016,7 @@ function applyDayEntries(d, ents){
 boot();
 
 // Mark dirty on any edits
-document.addEventListener('input',(e)=>{ if(e.target.closest('#pmodal')) return; if(cProfile?.role!=='worker') return; if(e.target.matches('input, textarea, select')) markDirty(); });
+document.addEventListener('input',(e)=>{ if(e.target.closest('#pmodal, #wpane-vac, #demo-toolbar')) return; if(cProfile?.role!=='worker') return; if(e.target.matches('input, textarea, select')) markDirty(); });
 
 // Browser warning (refresh/close/back)
 window.addEventListener('beforeunload',(e)=>{ if(!isDirty) return; e.preventDefault(); e.returnValue=''; });
