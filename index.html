@@ -795,7 +795,7 @@ function renderDays(){
       <div class="dhead" onclick="togDay(${d})">
         <div class="dtitle"><span class="dname">${DAYS[d]}</span><span class="ddate">${fmtD(dd)}</span></div>
         <div class="dright">
-          <span class="dcodes" id="pr${d}">${codes}</span>
+          <span class="dcodes" id="pr${d}">${escHtml(codes)}</span>
           <span class="dhrs${tot===0?' z':''}" id="bd${d}">${tot>0?tot+' hrs':'—'}</span>
           <span class="chev">▼</span>
         </div>
@@ -832,13 +832,13 @@ function addERow(d,jc='',dc='',hrs='',ro=false){
   const c=document.getElementById(`el${d}`);
   const div=document.createElement('div');div.className='erow';div.dataset.day=d;
   if(ro){div.innerHTML=`
-    <div class="ef"><label>Job Code</label><div style="font-size:.88rem;padding:2px 0">${jc||'—'}</div></div>
-    <div class="ef df"><label>Description</label><div style="font-size:.88rem;color:var(--mut)">${dc||''}</div></div>
+    <div class="ef"><label>Job Code</label><div style="font-size:.88rem;padding:2px 0">${escHtml(jc||'—')}</div></div>
+    <div class="ef df"><label>Description</label><div style="font-size:.88rem;color:var(--mut)">${escHtml(dc||'')}</div></div>
     <div class="ef"><label>Hours</label><div style="font-size:.88rem;text-align:right">${hrs||0}</div></div>
     <div></div>`;}
   else{div.innerHTML=`
-    <div class="ef"><label>Job Code</label><input class="jc" type="text" inputmode="numeric" pattern="[0-9]*" value="${jc}" placeholder="e.g. 5325" oninput="debSave()"></div>
-    <div class="ef df"><label>Description</label><input class="dc" type="text" value="${dc}" placeholder="Task / location" oninput="debSave()"></div>
+    <div class="ef"><label>Job Code</label><input class="jc" type="text" inputmode="numeric" pattern="[0-9]*" value="${escHtml(jc)}" placeholder="e.g. 5325" oninput="debSave()"></div>
+    <div class="ef df"><label>Description</label><input class="dc" type="text" value="${escHtml(dc)}" placeholder="Task / location" oninput="debSave()"></div>
     <div class="ef"><label>Hours</label><input class="hrs" type="number" inputmode="decimal" value="${hrs}" min="0" max="24" step="0.5" placeholder="0" oninput="debSave();updSub(${d});updateTotals()"></div>
     <button class="brem" onclick="this.closest('.erow').remove();debSave();updSub(${d});updateTotals()" title="Remove">✕</button>`;}
   c.appendChild(div);
@@ -956,16 +956,16 @@ function safeJSON(v){
 function fmtAuditDetails(details){
   if(!details) return '—';
   if(typeof details==='string'){
-    try{details=JSON.parse(details)}catch(e){return details||'—'}
+    try{details=JSON.parse(details)}catch(e){return escHtml(details||'—')}
   }
   const keys=Object.keys(details);
   if(!keys.length) return '—';
   return keys.map(k=>{
     const v=details[k];
     if(v && typeof v==='object' && ('from' in v || 'to' in v)){
-      return `${k}: ${v.from??'—'} → ${v.to??'—'}`;
+      return `${escHtml(k)}: ${escHtml(v.from??'—')} → ${escHtml(v.to??'—')}`;
     }
-    return `${k}: ${v}`;
+    return `${escHtml(k)}: ${escHtml(typeof v==='object'&&v!==null?JSON.stringify(v):v)}`;
   }).join('<br>');
 }
 async function logAudit(action,targetType,targetId,targetName,details={}){
@@ -998,9 +998,9 @@ async function loadAuditLog(){
   auditAvailable=true;
   tb.innerHTML=!(data?.length)?'<tr><td colspan="5" class="empty">No audit log entries yet.</td></tr>':data.map(r=>`<tr>
     <td style="color:var(--mut);font-size:.78rem">${new Date(r.created_at).toLocaleString()}</td>
-    <td><strong>${r.actor_name||'—'}</strong></td>
-    <td><span class="sbadge approved">${r.action||'—'}</span></td>
-    <td>${r.target_name||'—'}<br><span style="color:var(--mut);font-size:.72rem">${r.target_type||''}</span></td>
+    <td><strong>${escHtml(r.actor_name||'—')}</strong></td>
+    <td><span class="sbadge approved">${escHtml(r.action||'—')}</span></td>
+    <td>${escHtml(r.target_name||'—')}<br><span style="color:var(--mut);font-size:.72rem">${escHtml(r.target_type||'')}</span></td>
     <td style="color:var(--mut);font-size:.78rem">${fmtAuditDetails(r.details)}</td>
   </tr>`).join('');
 }
@@ -1110,7 +1110,7 @@ async function loadMgr(){
   const tstb=document.getElementById('tstbody');
   tstb.innerHTML=!(wkTS?.length)?`<tr><td colspan="6" class="empty">No submitted timesheets for ${fmtD(reviewWeek)} — ${fmtD(weekEnd)} yet.<br><span style="color:var(--mut);font-size:.82rem">${missingCount} missing${missingCount?`: ${shortNames(missingWorkers,'')}`:''}</span></td></tr>`:
     wkTS.map(t=>{const ot=Math.max(0,(t.total_hours||0)-40);return`<tr>
-      <td><strong>${t.profiles?.full_name||'—'}</strong></td>
+      <td><strong>${escHtml(t.profiles?.full_name||'—')}</strong></td>
       <td style="color:var(--mut);font-size:.8rem">${t.week_start}</td>
       <td><strong>${t.total_hours||0}</strong></td>
       <td style="color:${ot>0?'var(--red)':'var(--mut)'}">${ot>0?'+'+ot:'—'}</td>
@@ -1123,24 +1123,24 @@ async function loadMgr(){
   const wktb=document.getElementById('wktbody');
   wktb.innerHTML=!(workers?.length)?'<tr><td colspan="4" class="empty">No active workers yet.</td></tr>':
     workers.map(w=>`<tr>
-      <td><strong>${w.full_name||w.username}</strong><br><span style="color:var(--mut);font-size:.75rem">${w.company_role||'helper'}</span></td>
-      <td style="color:var(--mut);font-size:.82rem">${w.email||w.username}<br>${escHtml(formatPhone(w.phone))}</td>
+      <td><strong>${escHtml(w.full_name||w.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(w.company_role||'helper')}</span></td>
+      <td style="color:var(--mut);font-size:.82rem">${escHtml(w.email||w.username)}<br>${escHtml(formatPhone(w.phone))}</td>
       <td>Active</td><td style="color:var(--mut);font-size:.78rem">${w.hire_date?new Date(w.hire_date+'T12:00:00').toLocaleDateString():'Not set'}</td>${workerVacationCells(w,balanceRequests||[],balanceError)}
       <td><div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="bsm bview" data-id="${w.id}" onclick="openWorkerEdit(this.dataset.id)">Edit</button>
-        <button class="bsm brej" data-id="${w.id}" data-name="${w.full_name||w.username}" onclick="remW(this.dataset.id,this.dataset.name)">Deactivate</button>
+        <button class="bsm brej" data-id="${w.id}" data-name="${escHtml(w.full_name||w.username)}" onclick="remW(this.dataset.id,this.dataset.name)">Deactivate</button>
       </div></td></tr>`).join('');
 
   const patb=document.getElementById('patbody');
   patb.innerHTML=!(pending?.length)?'<tr><td colspan="4" class="empty">No pending approvals.</td></tr>':
     pending.map(u=>`<tr>
-      <td><strong>${u.full_name||u.username}</strong><br><span style="color:var(--mut);font-size:.75rem">${u.company_role||'helper'}</span></td>
-      <td style="color:var(--mut);font-size:.82rem">${u.email||u.username}<br>${escHtml(formatPhone(u.phone))}</td>
+      <td><strong>${escHtml(u.full_name||u.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(u.company_role||'helper')}</span></td>
+      <td style="color:var(--mut);font-size:.82rem">${escHtml(u.email||u.username)}<br>${escHtml(formatPhone(u.phone))}</td>
       <td style="color:var(--mut);font-size:.78rem">${new Date(u.created_at).toLocaleDateString()}</td>
       <td><div style="display:flex;gap:6px">
         <button class="bsm bview" data-id="${u.id}" onclick="openWorkerEdit(this.dataset.id)">Review &amp; Edit</button>
-        <button class="bsm bapp" onclick="appU('${u.id}','${(u.full_name||u.username).replace(/'/g,"\'")}')">Approve</button>
-        <button class="bsm brej" onclick="rejU('${u.id}','${(u.full_name||u.username).replace(/'/g,"\'")}')">Reject</button>
+        <button class="bsm bapp" data-id="${escHtml(u.id)}" data-name="${escHtml(u.full_name||u.username)}" onclick="appU(this.dataset.id,this.dataset.name)">Approve</button>
+        <button class="bsm brej" data-id="${escHtml(u.id)}" data-name="${escHtml(u.full_name||u.username)}" onclick="rejU(this.dataset.id,this.dataset.name)">Reject</button>
       </div></td></tr>`).join('');
 
   loadAuditLog();
@@ -1279,7 +1279,7 @@ async function viewTS(id){
   const{data:ents}=await sb.from('timesheet_entries').select('*').eq('timesheet_id',id).order('day_index');
   const grp={};(ents||[]).forEach(e=>{if(!grp[e.day_index])grp[e.day_index]=[];grp[e.day_index].push(e)});
   let rows='';
-  Object.keys(grp).sort((a,b)=>a-b).forEach(d=>{grp[d].forEach((e,i)=>{rows+=`<tr><td>${i===0?DAYS[d]:''}</td><td>${e.job_code||'—'}</td><td style="color:var(--mut)">${e.description||''}</td><td>${e.hours}</td></tr>`})});
+  Object.keys(grp).sort((a,b)=>a-b).forEach(d=>{grp[d].forEach((e,i)=>{rows+=`<tr><td>${i===0?DAYS[d]:''}</td><td>${escHtml(e.job_code||'—')}</td><td style="color:var(--mut)">${escHtml(e.description||'')}</td><td>${escHtml(e.hours)}</td></tr>`})});
   const ot=Math.max(0,(ts.total_hours||0)-40);
   document.getElementById('dtitle').textContent=`${ts.profiles?.full_name} — Week of ${ts.week_start}`;
   document.getElementById('dcontent').innerHTML=`
@@ -1342,8 +1342,8 @@ async function loadPayroll(){
   document.getElementById('pr-regular').textContent=fmtMoneyHours(regular);
   document.getElementById('pr-ot').textContent=fmtMoneyHours(overtime);
   tb.innerHTML=!payrollRows.length?'<tr><td colspan="6" class="empty">No timesheets found for this week.</td></tr>':payrollRows.map(r=>`<tr>
-    <td><strong>${r.employee}</strong></td>
-    <td style="color:var(--mut);text-transform:capitalize">${r.role}</td>
+    <td><strong>${escHtml(r.employee)}</strong></td>
+    <td style="color:var(--mut);text-transform:capitalize">${escHtml(r.role)}</td>
     <td>${fmtMoneyHours(r.regular)}</td>
     <td style="color:${r.overtime>0?'var(--red)':'var(--mut)'}">${r.overtime>0?fmtMoneyHours(r.overtime):'—'}</td>
     <td><strong>${fmtMoneyHours(r.total)}</strong></td>
@@ -1372,7 +1372,7 @@ async function exportPayrollCSV(){
 }
 
 
-function escHtml(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function escHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function vacationDays(start,end){
   const a=new Date(start+'T00:00:00'), b=new Date(end+'T00:00:00');
   if(isNaN(a)||isNaN(b)||b<a) return 0;
