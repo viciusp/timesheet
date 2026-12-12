@@ -38,6 +38,14 @@
  vacation(9,17,3,'cancelled','vacation',{cancellation_status:'approved',cancellation_reason:'Trip cancelled.',cancellation_requested_at:stamp(-5),cancellation_decided_at:stamp(-2)});
  vacation(10,4,1,'approved','sick');vacation(11,6,2,'pending','unpaid');vacation(12,35,2,'pending','pto');vacation(13,40,5,'pending');vacation(1,-30,5,'approved');vacation(2,-15,3,'approved');
  db.audit_log=[{id:'demo-audit-1',actor_name:'Connie Circuit',action:'timesheet_returned',target_name:'Phil A. Panel',details:{reason:'Check Monday job code'},created_at:stamp(-1)},{id:'demo-audit-2',actor_name:'Connie Circuit',action:'vacation_approved',target_name:'Anita Breaker',details:{note:'Demo vacation approved'},created_at:stamp(-2)}];
+ // Approved time off works like a real approval: no work hours on those weekdays.
+ for(const v of db.vacation_requests.filter(v=>v.status==='approved')){
+  for(const t of db.timesheets.filter(t=>t.user_id===v.user_id)){
+   const before=db.timesheet_entries.length;
+   db.timesheet_entries=db.timesheet_entries.filter(x=>{if(x.timesheet_id!==t.id)return true;const d=new Date(t.week_start+'T12:00:00');d.setDate(d.getDate()+x.day_index);const iso=date(d);return iso<v.start_date||iso>v.end_date||d.getDay()===0||d.getDay()===6});
+   if(db.timesheet_entries.length!==before)t.total_hours=db.timesheet_entries.filter(x=>x.timesheet_id===t.id).reduce((a,x)=>a+(+x.hours||0),0);
+  }
+ }
  return db;
  }
  let db;try{const saved=JSON.parse(localStorage.getItem(STORE)||'null');db=saved?.seedDate===date(today)?saved.db:null}catch(e){}if(!db)db=seed();
