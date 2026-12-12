@@ -273,6 +273,29 @@ thead th,.dtable th{font-size:12.5px}
 @media(max-width:600px){.wtabs{display:grid;grid-template-columns:1fr 1fr}.wtabs .mtab{font-size:15px}}
 @media print{.wtabs{display:none!important}}
 </style>
+<style id="time-off">
+.toff-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.toff-sub{color:var(--mut);font-size:14px;margin:6px 0 18px}
+.toff-group{border:0;padding:0;margin:0 0 18px;min-width:0}
+.toff-group legend{font-size:13px;font-weight:600;color:var(--mut);margin-bottom:8px;padding:0}
+.toff-span{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toff-span .toff-opt{align-items:center}
+.toff-span .toff-opt input{margin:0}
+.toff-types{display:grid;gap:8px}
+.toff-opt{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1.5px solid #d6dde8;border-radius:10px;background:#fff;cursor:pointer;min-height:48px}
+.toff-opt input{margin:2px 0 0;width:18px;height:18px;accent-color:#142641;flex-shrink:0}
+.toff-opt span{font-size:15px;font-weight:600;color:#142641}
+.toff-opt b{display:block;font-size:15px}
+.toff-opt small{display:block;font-size:13px;font-weight:400;color:#607088;margin-top:2px}
+.toff-opt:has(input:checked){border-color:#142641;background:#f3f6fb;box-shadow:inset 0 0 0 1px #142641}
+.toff-opt:has(input:focus-visible){outline:3px solid #f5d438;outline-offset:2px}
+.toff-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.toff-impact{min-height:20px;font-size:14px;font-weight:600;color:#142641;margin:4px 0 12px}
+.toff-impact.bad{color:#b42318}
+.toff-submit{width:100%;min-height:50px;font-size:16px}
+@media(min-width:760px){.toff-types{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.toff-dates{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
@@ -354,23 +377,28 @@ thead th,.dtable th{font-size:12.5px}
       <p class="hint">Hours auto-save. Submit when your week is complete for manager review.</p>
       </div><div id="wpane-vac" class="hidden" role="tabpanel" aria-labelledby="wtab-vac">
       <div class="vreq-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
-          <div>
-            <div class="stitle" style="margin:0">Vacation Request</div>
-            <div style="color:var(--mut);font-size:.82rem;margin-top:4px">Request vacation or time off. Manager must approve it.</div>
-          </div>
-          <button class="btn bsave" onclick="loadMyVacations()">Refresh</button>
+        <div class="toff-head"><div class="stitle" style="margin:0">Request time off</div><button class="btn bsave" onclick="loadMyVacations()">Refresh</button></div>
+        <p class="toff-sub">Pick the day or days you need off. Your manager approves every request.</p>
+        <fieldset class="toff-group toff-span"><legend>How long?</legend>
+          <label class="toff-opt"><input type="radio" name="vspan" value="one" checked onchange="vacFormUpd()"><span>One day</span></label>
+          <label class="toff-opt"><input type="radio" name="vspan" value="many" onchange="vacFormUpd()"><span>Several days</span></label>
+        </fieldset>
+        <div class="toff-dates">
+          <div class="fg"><label for="v-start" id="v-start-lbl">Date</label><input type="date" id="v-start" onchange="vacFormUpd()"></div>
+          <div class="fg hidden" id="v-end-wrap"><label for="v-end">Last day off</label><input type="date" id="v-end" onchange="vacFormUpd()"></div>
         </div>
-        <div class="vreq-row">
-          <div class="fg" style="margin:0"><label>Start Date</label><input type="date" id="v-start"></div>
-          <div class="fg" style="margin:0"><label>End Date</label><input type="date" id="v-end"></div>
-          <div class="fg" style="margin:0"><label>Type</label><select id="v-type" class="vtype"><option value="vacation">Vacation</option><option value="pto">PTO</option><option value="unpaid">Unpaid</option><option value="sick">Sick</option><option value="other">Other</option></select></div>
-          <div class="fg" style="margin:0"><label>Reason / Notes</label><input type="text" id="v-notes" placeholder="Optional"></div>
-          <button class="btn bsub" onclick="submitVacationRequest()">Submit</button>
-        </div>
+        <fieldset class="toff-group toff-types"><legend>Type of time off</legend>
+          <label class="toff-opt"><input type="radio" name="vtype" value="vacation" checked onchange="vacFormUpd()"><span><b>Paid vacation day</b><small>Uses your vacation days</small></span></label>
+          <label class="toff-opt"><input type="radio" name="vtype" value="unpaid" onchange="vacFormUpd()"><span><b>Unpaid day off</b><small>No pay. Your vacation days stay the same.</small></span></label>
+          <label class="toff-opt"><input type="radio" name="vtype" value="sick" onchange="vacFormUpd()"><span><b>Sick day</b><small>Unpaid. Your vacation days stay the same.</small></span></label>
+          <label class="toff-opt"><input type="radio" name="vtype" value="other" onchange="vacFormUpd()"><span><b>Other</b><small>Jury duty, funeral and so on. Explain in the note.</small></span></label>
+        </fieldset>
+        <div class="fg"><label for="v-notes">Note for your manager</label><input type="text" id="v-notes" placeholder="Optional"></div>
+        <p id="v-impact" class="toff-impact" role="status" aria-live="polite"></p>
+        <button class="btn bsub toff-submit" onclick="submitVacationRequest()">Request time off</button>
         <div id="v-msg"></div>
         <div style="margin-top:1.25rem">
-          <div class="stitle" style="font-size:1rem;margin-bottom:.75rem">My Vacation Requests</div>
+          <div class="stitle" style="font-size:1rem;margin-bottom:.75rem">My time off</div>
 <div id="my-vacation-balance" style="margin:16px 0"></div>          <div class="twrap"><table><thead><tr><th>Dates</th><th>Type</th><th>Status</th><th>Manager Note</th><th>Action</th></tr></thead><tbody id="my-vtbody"></tbody></table></div>
         </div>
       </div>
@@ -387,8 +415,8 @@ thead th,.dtable th{font-size:12.5px}
         <button class="mtab" onclick="mTab('pa')">Pending Approval</button>
         <button class="mtab" onclick="mTab('au')">Audit Log</button>
         <button class="mtab" onclick="mTab('pr')">Payroll</button>
-        <button class="mtab" onclick="mTab('vr')">Vacation Requests</button>
-        <button class="mtab" onclick="mTab('vc')">Vacation Calendar</button>
+        <button class="mtab" onclick="mTab('vr')">Time Off Requests</button>
+        <button class="mtab" onclick="mTab('vc')">Time Off Calendar</button>
       </div>
       <div id="ts-panel">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
@@ -460,7 +488,7 @@ thead th,.dtable th{font-size:12.5px}
           </div>
         </div>
         <div class="vcal" id="vac-cal"></div>
-        <p class="hint" style="margin-top:.75rem">Calendar shows approved and pending vacation requests.</p>
+        <p class="hint" style="margin-top:.75rem">Calendar shows approved and pending time off.</p>
       </div>
     </div>
   </div>
@@ -664,7 +692,7 @@ function mgrWeekPhase(d=new Date()){
   if(day===4||day===5||day===6||day===0||day===1) return {key:'review',label:'Payroll Review'};
   return {key:'early',label:'Not Due Yet'};
 }
-function fmtD(d){const dt=new Date(d);return`${dt.getMonth()+1}/${dt.getDate()}/${dt.getFullYear()}`}
+function fmtD(d){const dt=new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(d))?d+'T12:00:00':d);return`${dt.getMonth()+1}/${dt.getDate()}/${dt.getFullYear()}`}
 function fmtShort(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
 function fmtWeekIso(s,e){const a=new Date(String(s)+'T12:00:00');if(isNaN(a))return escHtml(s||'');const b=e?new Date(String(e)+'T12:00:00'):new Date(a.getTime()+6*864e5);return fmtRange(a,b)}
 function fmtRange(a,b){const x=new Date(a),y=new Date(b);return fmtShort(x)+' – '+(x.getMonth()===y.getMonth()?y.getDate():fmtShort(y))+', '+y.getFullYear()}
@@ -1092,7 +1120,7 @@ async function loadAuditLog(){
 function vacationBalance(allowance,requests,year=new Date().getFullYear()){
  const approved=new Set(),pending=new Set();
  for(const r of requests){
-  if(r.request_type!=='vacation'||!['approved','pending'].includes(r.status))continue;
+  if(!['vacation','pto'].includes(r.request_type||'vacation')||!['approved','pending'].includes(r.status))continue;
   const start=r.start_date>(year+'-01-01')?r.start_date:year+'-01-01';
   const end=r.end_date<(year+'-12-31')?r.end_date:year+'-12-31';
   const date=new Date(start+'T12:00:00');
@@ -1462,24 +1490,46 @@ function vacationDays(start,end){
   if(isNaN(a)||isNaN(b)||b<a) return 0;
   return Math.round((b-a)/86400000)+1;
 }
-function fmtVacRange(r){return `${fmtD(r.start_date)} — ${fmtD(r.end_date)} (${vacationDays(r.start_date,r.end_date)} day${vacationDays(r.start_date,r.end_date)===1?'':'s'})`}
+function fmtVacRange(r){return `${r.start_date===r.end_date?fmtD(r.start_date):fmtD(r.start_date)+' — '+fmtD(r.end_date)} (${vacationDays(r.start_date,r.end_date)} day${vacationDays(r.start_date,r.end_date)===1?'':'s'})`}
 
+let myVacationLeft=null;
+function leaveLabel(t){return {vacation:'Paid vacation',pto:'Paid vacation',unpaid:'Unpaid day off',sick:'Sick day',other:'Other'}[t||'vacation']||String(t)}
+function vacFormUpd(){
+  const one=(document.querySelector('input[name=vspan]:checked')||{}).value!=='many';
+  document.getElementById('v-end-wrap').classList.toggle('hidden',one);
+  document.getElementById('v-start-lbl').textContent=one?'Date':'First day off';
+  const type=(document.querySelector('input[name=vtype]:checked')||{}).value||'vacation';
+  const s=document.getElementById('v-start').value,e=one?s:document.getElementById('v-end').value;
+  const out=document.getElementById('v-impact');out.classList.remove('bad');
+  if(s&&e&&e<s){out.textContent='The last day off is before the first day.';out.classList.add('bad');return;}
+  if(type!=='vacation'){out.textContent='This does not use vacation days.';return;}
+  if(!s||!e){out.textContent='';return;}
+  const need=vacationBalance(null,[{request_type:'vacation',status:'pending',start_date:s,end_date:e}],new Date(s+'T12:00:00').getFullYear()).pending;
+  if(need===0){out.textContent='Weekends do not use vacation days.';return;}
+  const n=need+' vacation day'+(need===1?'':'s');
+  const yr=new Date(s+'T12:00:00').getFullYear();
+  if(yr!==new Date().getFullYear()){out.textContent='This uses '+n+' from your '+yr+' vacation days.';return;}
+  if(myVacationLeft==null){out.textContent='This uses '+n+'. Your yearly vacation days are not set yet, so your manager will check.';return;}
+  if(need>myVacationLeft){out.textContent='This needs '+n+', but you have '+myVacationLeft+' left. You can still send it; your manager decides.';out.classList.add('bad');return;}
+  out.textContent='This uses '+need+' of your '+myVacationLeft+' vacation day'+(myVacationLeft===1?'':'s')+' left.';
+}
 async function submitVacationRequest(){
   const start=document.getElementById('v-start').value;
-  const end=document.getElementById('v-end').value;
-  const type=document.getElementById('v-type').value;
+  const one=(document.querySelector('input[name=vspan]:checked')||{}).value!=='many';
+  const end=one?start:document.getElementById('v-end').value;
+  const type=(document.querySelector('input[name=vtype]:checked')||{}).value||'vacation';
   const notes=document.getElementById('v-notes').value.trim();
-  if(!start||!end) return msg('v-msg','Start date and end date are required.','err');
-  if(new Date(end+'T00:00:00')<new Date(start+'T00:00:00')) return msg('v-msg','End date cannot be before start date.','err');
-  msg('v-msg','Submitting vacation request...','info');
+  if(!start||!end) return msg('v-msg',one?'Pick the day you need off.':'Pick the first and last day off.','err');
+  if(new Date(end+'T00:00:00')<new Date(start+'T00:00:00')) return msg('v-msg','The last day off is before the first day.','err');
+  msg('v-msg','Sending your request...','info');
   const {data,error}=await sb.from('vacation_requests').insert({user_id:cUser.id,start_date:start,end_date:end,request_type:type,notes,status:'pending'}).select('*').single();
   if(error) return msg('v-msg',`${error.message}. Run the vacation_requests SQL in Supabase first if the table is missing.`,'err');
   await logAudit('vacation_requested','vacation_request',data.id,cProfile?.full_name||'Worker',{dates:`${start} to ${end}`,type});
   document.getElementById('v-start').value='';
   document.getElementById('v-end').value='';
-  document.getElementById('v-notes').value='';
-  msg('v-msg','Vacation request submitted.','ok');
-  toast('Vacation request submitted ✓','ok');
+  document.getElementById('v-notes').value='';vacFormUpd();
+  msg('v-msg','Time off requested. Your manager will review it.','ok');
+  toast('Time off requested ✓','ok');
   loadMyVacations();
 }
 
@@ -1510,14 +1560,14 @@ async function decideVacationCancellation(id,approve){
 async function loadMyVacations(){
   const tb=document.getElementById('my-vtbody');
   if(!tb||!cUser) return;
-  tb.innerHTML='<tr><td colspan="5" class="empty">Loading vacation requests...</td></tr>';
+  tb.innerHTML='<tr><td colspan="5" class="empty">Loading your time off...</td></tr>';
   const {data,error}=await sb.from('vacation_requests').select('*').eq('user_id',cUser.id).order('start_date',{ascending:false});
   if(error){tb.innerHTML=`<tr><td colspan="5" class="empty">${error.message}. Run vacation_requests SQL first.</td></tr>`;return;}
   const balanceBox=document.getElementById('my-vacation-balance');
-  if(balanceBox){const b=vacationBalance(cProfile.annual_vacation_days,data||[]);balanceBox.textContent=new Date().getFullYear()+' vacation · Annual: '+(cProfile.annual_vacation_days??'Not assigned')+' · Approved/booked: '+b.approved+' · Available: '+(b.available??'Not assigned')+' · Pending: '+b.pending+' days. Weekdays only; pending is not deducted.';}
-  tb.innerHTML=!(data?.length)?'<tr><td colspan="5" class="empty">No vacation requests yet.</td></tr>':data.map(r=>`<tr>
+  if(balanceBox){const b=vacationBalance(cProfile.annual_vacation_days,data||[]);myVacationLeft=b.available;balanceBox.textContent=(b.available==null?'Your vacation days for '+new Date().getFullYear()+' are not set yet. Ask your manager.':'Vacation days '+new Date().getFullYear()+': '+b.available+' left of '+cProfile.annual_vacation_days+' ('+b.approved+' used or booked'+(b.pending?', '+b.pending+' waiting for approval':'')+'). Weekends don\'t count.');vacFormUpd();}
+  tb.innerHTML=!(data?.length)?'<tr><td colspan="5" class="empty">No time off requested yet.</td></tr>':data.map(r=>`<tr>
     <td>${fmtVacRange(r)}</td>
-    <td style="text-transform:capitalize;color:var(--mut)">${escHtml(r.request_type||'vacation')}</td>
+    <td style="text-transform:capitalize;color:var(--mut)">${escHtml(leaveLabel(r.request_type))}</td>
     <td><span class="sbadge ${r.status}">${r.status}</span></td>
     <td style="color:var(--mut);font-size:.82rem">${escHtml(r.manager_note||'')}</td>
     <td>${r.status==='pending'?`<button class="bsm brej" onclick="cancelVacationRequest('${r.id}')">Cancel</button>`:r.status==='approved'&&r.cancellation_status!=='pending'&&r.start_date>=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())?`<button class="bsm brej" onclick="requestApprovedVacationCancellation('${r.id}')">Request cancellation</button>`:r.cancellation_status==='pending'?'Awaiting cancellation decision':'—'}</td>
@@ -1525,12 +1575,12 @@ async function loadMyVacations(){
 }
 
 async function cancelVacationRequest(id){
-  if(!confirm('Cancel this pending vacation request?')) return;
+  if(!confirm('Cancel this time off request?')) return;
   const {data:req}=await sb.from('vacation_requests').select('*').eq('id',id).single();
   const {error}=await sb.from('vacation_requests').delete().eq('id',id).eq('user_id',cUser.id).eq('status','pending');
   if(error) return toast(error.message,'er');
   await logAudit('vacation_cancelled','vacation_request',id,cProfile?.full_name||'Worker',{dates:req?`${req.start_date} to ${req.end_date}`:''});
-  toast('Vacation request cancelled','ok');
+  toast('Time off request cancelled','ok');
   loadMyVacations();
 }
 
@@ -1544,7 +1594,7 @@ async function loadManagerVacations(){
   tb.innerHTML=!managerVacationRows.length?'<tr><td colspan="6" class="empty">No vacation requests yet.</td></tr>':managerVacationRows.map(r=>`<tr>
     <td><strong>${escHtml(r.worker?.full_name||'—')}</strong><br><span style="color:var(--mut);font-size:.75rem;text-transform:capitalize">${escHtml(roleLabel(r.worker?.company_role||''))}</span></td>
     <td>${fmtVacRange(r)}</td>
-    <td style="text-transform:capitalize;color:var(--mut)">${escHtml(r.request_type||'vacation')}</td>
+    <td style="text-transform:capitalize;color:var(--mut)">${escHtml(leaveLabel(r.request_type))}</td>
     <td><span class="sbadge ${r.status}">${r.status}</span></td>
     <td style="color:var(--mut);font-size:.82rem">${escHtml(r.notes||'')}${r.manager_note?`<br><strong style="color:var(--ink)">Manager:</strong> ${escHtml(r.manager_note)}`:''}</td>
     <td><div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1558,12 +1608,12 @@ function openVacationDetails(id){
  const r=managerVacationRows.find(x=>x.id===id);if(!r)return;
  let modal=document.getElementById('vac-detail-modal');
  if(!modal){modal=document.createElement('div');modal.id='vac-detail-modal';modal.className='mo';document.body.appendChild(modal);}
- modal.innerHTML='<div class="mbox"><button class="mclose" onclick="closeMo(&quot;vac-detail-modal&quot;)">×</button><div class="mtitle">Vacation request</div><div id="vd-summary"></div><form id="vd-form"><div class="frow"><div class="fg"><label>Start date</label><input type="date" id="vd-start" required></div><div class="fg"><label>End date</label><input type="date" id="vd-end" required></div></div><div class="fg"><label>Type</label><select id="vd-type"><option value="vacation">Vacation</option><option value="pto">PTO</option><option value="unpaid">Unpaid</option><option value="sick">Sick</option><option value="other">Other</option></select></div><div class="fg"><label>Worker request details</label><textarea id="vd-notes" class="narea"></textarea></div><div class="fg"><label>Status</label><select id="vd-status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div><div class="fg"><label>Manager note / reason for change</label><textarea id="vd-manager" class="narea"></textarea></div><div id="vd-error" role="status"></div><div class="macts"><button type="button" class="btn bsave" id="vd-edit">Edit request</button><button class="btn bsub hidden" id="vd-save">Save changes</button><button type="button" class="btn bsave" onclick="closeMo(&quot;vac-detail-modal&quot;)">Close</button></div></form></div>';
+ modal.innerHTML='<div class="mbox"><button class="mclose" onclick="closeMo(&quot;vac-detail-modal&quot;)">×</button><div class="mtitle">Vacation request</div><div id="vd-summary"></div><form id="vd-form"><div class="frow"><div class="fg"><label>Start date</label><input type="date" id="vd-start" required></div><div class="fg"><label>End date</label><input type="date" id="vd-end" required></div></div><div class="fg"><label>Type</label><select id="vd-type"><option value="vacation">Paid vacation day</option><option value="unpaid">Unpaid day off</option><option value="sick">Sick day (unpaid)</option><option value="other">Other</option></select></div><div class="fg"><label>Worker request details</label><textarea id="vd-notes" class="narea"></textarea></div><div class="fg"><label>Status</label><select id="vd-status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div><div class="fg"><label>Manager note / reason for change</label><textarea id="vd-manager" class="narea"></textarea></div><div id="vd-error" role="status"></div><div class="macts"><button type="button" class="btn bsave" id="vd-edit">Edit request</button><button class="btn bsub hidden" id="vd-save">Save changes</button><button type="button" class="btn bsave" onclick="closeMo(&quot;vac-detail-modal&quot;)">Close</button></div></form></div>';
  const timestamp=value=>value?new Date(value).toLocaleString():'Not recorded';
  document.getElementById('vd-summary').innerHTML='<strong>'+escHtml(r.worker?.full_name||'Worker')+'</strong><p class="hint">Requested: '+escHtml(timestamp(r.created_at))+'<br>Last decision: '+escHtml(timestamp(r.decided_at))+'<br>Last updated: '+escHtml(timestamp(r.updated_at))+'</p>';
  document.getElementById('vd-summary').innerHTML+=cancellationDescription(r)+(r.cancellation_requested_at?'<p class="hint">Cancellation requested: '+escHtml(timestamp(r.cancellation_requested_at))+'<br>Cancellation decision: '+escHtml(timestamp(r.cancellation_decided_at))+'</p>':'');
  if(r.status==='cancelled'){const option=new Option('Cancelled','cancelled');document.getElementById('vd-status').add(option);}
- for(const [field,value] of [['start',r.start_date],['end',r.end_date],['type',r.request_type],['notes',r.notes],['status',r.status],['manager',r.manager_note]]){const el=document.getElementById('vd-'+field);el.value=value||'';el.disabled=true;}
+ for(const [field,value] of [['start',r.start_date],['end',r.end_date],['type',r.request_type==='pto'?'vacation':r.request_type],['notes',r.notes],['status',r.status],['manager',r.manager_note]]){const el=document.getElementById('vd-'+field);el.value=value||'';el.disabled=true;}
  document.getElementById('vd-edit').onclick=()=>{document.querySelectorAll('#vd-form input,#vd-form textarea,#vd-form select').forEach(el=>el.disabled=false);document.getElementById('vd-save').classList.remove('hidden');document.getElementById('vd-edit').classList.add('hidden');};
  document.getElementById('vd-form').onsubmit=event=>{event.preventDefault();saveVacationDetails(id);};
  openMo('vac-detail-modal');
@@ -1596,7 +1646,7 @@ function openVacationDecision(id,action){
   document.getElementById('va-action').value=action;
   document.getElementById('va-note').value='';
   document.getElementById('va-title').textContent=action==='approved'?'Approve Vacation':'Reject Vacation';
-  document.getElementById('va-summary').innerHTML=`<strong style="color:var(--ink)">${escHtml(r.worker?.full_name||'Worker')}</strong><br>${fmtVacRange(r)}<br><span style="text-transform:capitalize">${escHtml(r.request_type||'vacation')}</span>${r.notes?`<br>Note: ${escHtml(r.notes)}`:''}`;
+  document.getElementById('va-summary').innerHTML=`<strong style="color:var(--ink)">${escHtml(r.worker?.full_name||'Worker')}</strong><br>${fmtVacRange(r)}<br><span style="text-transform:capitalize">${escHtml(leaveLabel(r.request_type))}</span>${r.notes?`<br>Note: ${escHtml(r.notes)}`:''}`;
   openMo('vacationmodal');
 }
 
@@ -1639,7 +1689,7 @@ async function loadVacationCalendar(){
   for(let d=1;d<=last.getDate();d++){
     const dayIso=calendarDate(new Date(y,m,d));
     const items=(data||[]).filter(r=>r.start_date<=dayIso && r.end_date>=dayIso);
-    cells.push(`<div class="vday ${dayIso===today?'today':''}"><div class="vdate">${d}</div>${items.map(r=>`<div class="vitem ${r.status}"><strong>${escHtml(r.worker?.full_name||'Worker')}</strong><br>${escHtml(r.request_type||'vacation')} · ${r.status}</div>`).join('')}</div>`);
+    cells.push(`<div class="vday ${dayIso===today?'today':''}"><div class="vdate">${d}</div>${items.map(r=>`<div class="vitem ${r.status}"><strong>${escHtml(r.worker?.full_name||'Worker')}</strong><br>${escHtml(leaveLabel(r.request_type))} · ${r.status}</div>`).join('')}</div>`);
   }
   cal.innerHTML=cells.join('');
 }
