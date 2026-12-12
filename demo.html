@@ -489,9 +489,14 @@ thead th,.dtable th{font-size:12.5px}
       </div>
       <div id="wk-panel" class="hidden">
         <div class="stitle">All Workers</div><p class="hint" style="margin-bottom:14px">Vacation balance: January–December of the current year. Weekdays only; approved past and future vacation is deducted. Pending requests are shown separately. Paid holidays are not deducted. Unpaid, sick and other days off are separate.</p>
-        <div class="twrap"><table><thead><tr><th>Name</th><th>Email / Phone</th><th>Status</th><th>Date hired</th><th>Annual allowance</th><th>Approved / booked</th><th>Available</th><th>Pending</th><th>Actions</th></tr></thead><tbody id="wktbody"></tbody></table></div>
+        <div class="twrap"><table><thead><tr><th>Name</th><th>Email / Phone</th><th>License</th><th>Date hired</th><th>Annual allowance</th><th>Approved / booked</th><th>Available</th><th>Pending</th><th>Actions</th></tr></thead><tbody id="wktbody"></tbody></table></div>
       </div>
       <div id="pa-panel" class="hidden">
+        <div id="tc-wrap" class="hidden" style="margin-bottom:28px">
+          <div class="stitle">Title changes</div>
+          <p class="hint" style="margin:-8px 0 12px">Check the license, then approve to update the worker's title and license details.</p>
+          <div class="twrap"><table><thead><tr><th>Worker</th><th>Title</th><th>License</th><th>Sent</th><th>Actions</th></tr></thead><tbody id="tctbody"></tbody></table></div>
+        </div>
         <div class="stitle">Pending Account Approvals</div>
         <div class="twrap"><table><thead><tr><th>Name</th><th>Email</th><th>Requested</th><th>Actions</th></tr></thead><tbody id="patbody"></tbody></table></div>
       </div>
@@ -1300,6 +1305,7 @@ async function loadMgr(){
   const{data:workers,error:workersError}=await sb.from('profiles').select('*').eq('role','worker').eq('status','active').order('full_name');
   mgrWorkers=workers||[];
   const{data:pending}=await sb.from('profiles').select('*').eq('status','pending');
+  {const{data:tr}=await sb.from('title_change_requests').select('*').eq('status','pending').order('created_at',{ascending:true});mgrTitleReqs=tr||[];}
   mgrWorkers=[...(workers||[]),...(pending||[])];
 
   const balanceYear=new Date().getFullYear();
@@ -1333,8 +1339,9 @@ async function loadMgr(){
     .gte('end_date',todayIso);
   const {data:pendingVac,error:pvErr}=await sb.from('vacation_requests').select('id').or('status.eq.pending,cancellation_status.eq.pending');
   const pendingUsers=(pending||[]).length;
+  const pendingTitles=mgrTitleReqs.filter(r=>(workers||[]).some(w=>w.id===r.user_id)).length;
   const pendingVacs=(pendingVac||[]).length;
-  const pendingTotal=pendingUsers+pendingVacs;
+  const pendingTotal=pendingUsers+pendingVacs+pendingTitles;
 
   const approvedCount=(wkTS||[]).filter(t=>t.status==='approved').length;
   const missingCount=missingWorkers.length;
@@ -1350,13 +1357,13 @@ async function loadMgr(){
   const reviewColor=needReview.length?'b':'g';
   const outColor=(outToday||[]).length?'y':'g';
   const pendingColor=pendingTotal?'y':'g';
-  const pendingClick=pendingUsers?'pa':(pendingVacs?'vr':'ts');
+  const pendingClick=(pendingUsers||pendingTitles)?'pa':(pendingVacs?'vr':'ts');
 
   document.getElementById('mstats').innerHTML=`
     <button type="button" class="scard ${missingCount?'r':'g'} clickable" onclick="showMissingTimesheets()"><span class="sl">${overdue?'Overdue timesheets':'Awaiting submission'}</span><span class="sv" style="display:block">${missingFailed?'—':missingCount}</span><span class="ss">View workers who still need to submit</span></button>
     <button type="button" class="scard ${reviewColor} clickable" onclick="mTab('ts')"><span class="sl">Awaiting Review</span><span class="sv">${needReview.length}</span><span class="ss">${shortNames(needReview,'Nothing to approve')}</span></button>
     <button type="button" class="scard ${outColor} clickable" onclick="mTab('vc')"><span class="sl">Out Today</span><span class="sv">${(outToday||[]).length}</span><span class="ss">${shortNames(outToday,'Nobody out')}</span></button>
-    <button type="button" class="scard ${pendingColor} clickable" onclick="mTab('${pendingClick}')"><span class="sl">Pending Actions</span><span class="sv">${pendingTotal}</span><span class="ss">${pendingTotal?`${pendingUsers} user${pendingUsers===1?'':'s'} • ${pendingVacs} vacation${pendingVacs===1?'':'s'}`:'Nothing pending'}</span></button>`;
+    <button type="button" class="scard ${pendingColor} clickable" onclick="mTab('${pendingClick}')"><span class="sl">Pending Actions</span><span class="sv">${pendingTotal}</span><span class="ss">${pendingTotal?[pendingUsers?`${pendingUsers} account${pendingUsers===1?'':'s'}`:'',pendingVacs?`${pendingVacs} time off`:'',pendingTitles?`${pendingTitles} title${pendingTitles===1?'':'s'}`:''].filter(Boolean).join(' • '):'Nothing pending'}</span></button>`;
 
   const tsWeekLabel=document.getElementById('ts-week-label');
   const currentWeek=mgrWeekStart(new Date());
@@ -1383,9 +1390,9 @@ async function loadMgr(){
   const wktb=document.getElementById('wktbody');
   wktb.innerHTML=!(workers?.length)?'<tr><td colspan="4" class="empty">No active workers yet.</td></tr>':
     workers.map(w=>`<tr>
-      <td><strong>${escHtml(w.full_name||w.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(w.company_role||'helper'))}</span></td>
+      <td><div class="cell-person">${avatarHtml(w)}<div><strong>${escHtml(w.full_name||w.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(w.company_role||'helper'))}</span></div></div></td>
       <td style="color:var(--mut);font-size:.82rem">${escHtml(w.email||w.username)}<br>${escHtml(formatPhone(w.phone))}</td>
-      <td>Active</td><td style="color:var(--mut);font-size:.78rem">${w.hire_date?new Date(w.hire_date+'T12:00:00').toLocaleDateString():'Not set'}</td>${workerVacationCells(w,balanceRequests||[],balanceError)}
+      <td style="font-size:.82rem">${licenseCell(w)}</td><td style="color:var(--mut);font-size:.78rem">${w.hire_date?new Date(w.hire_date+'T12:00:00').toLocaleDateString():'Not set'}</td>${workerVacationCells(w,balanceRequests||[],balanceError)}
       <td><div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="bsm bview" data-id="${w.id}" onclick="openWorkerEdit(this.dataset.id)">Edit</button>
         <button class="bsm brej" data-id="${w.id}" data-name="${escHtml(w.full_name||w.username)}" onclick="remW(this.dataset.id,this.dataset.name)">Deactivate</button>
@@ -1394,7 +1401,7 @@ async function loadMgr(){
   const patb=document.getElementById('patbody');
   patb.innerHTML=!(pending?.length)?'<tr><td colspan="4" class="empty">No pending approvals.</td></tr>':
     pending.map(u=>`<tr>
-      <td><strong>${escHtml(u.full_name||u.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(u.company_role||'helper'))}</span></td>
+      <td><div class="cell-person">${avatarHtml(u)}<div><strong>${escHtml(u.full_name||u.username)}</strong><br><span style="color:var(--mut);font-size:.75rem">${escHtml(roleLabel(u.company_role||'helper'))}</span>${claimNote(u)}</div></div></td>
       <td style="color:var(--mut);font-size:.82rem">${escHtml(u.email||u.username)}<br>${escHtml(formatPhone(u.phone))}</td>
       <td style="color:var(--mut);font-size:.78rem">${new Date(u.created_at).toLocaleDateString()}</td>
       <td><div style="display:flex;gap:6px">
@@ -1403,6 +1410,7 @@ async function loadMgr(){
         <button class="bsm brej" data-id="${escHtml(u.id)}" data-name="${escHtml(u.full_name||u.username)}" onclick="rejU(this.dataset.id,this.dataset.name)">Reject</button>
       </div></td></tr>`).join('');
 
+  renderTitleRequests([...(workers||[]),...(pending||[])]);hydrateAvatars(wktb);hydrateAvatars(patb);
   loadAuditLog();
   loadPayroll();
   loadManagerVacations();
@@ -1547,8 +1555,12 @@ async function saveWorkerEdit(){
 }
 
 async function appU(id,name){
-  await sb.from('profiles').update({role:'worker',status:'active'}).eq('id',id);
-  await logAudit('worker_approved','worker',id,name,{status:{from:'pending',to:'active'}});
+  const claim=mgrTitleReqs.find(x=>x.user_id===id&&x.status==='pending');
+  const confirmTitle=claim?confirm(name+' says they are a '+roleLabel(claim.requested_role)+(claim.license_number?' (license '+claim.license_number+')':'')+'.\n\nOK = approve the account AND confirm the title.\nCancel = approve the account as '+roleLabel('apprentice')+' for now; the title request stays in Title changes.'):false;
+  const{error}=await sb.from('profiles').update({role:'worker',status:'active'}).eq('id',id);
+  if(error)return toast('Could not approve: '+error.message,'er');
+  if(confirmTitle)await approveClaimedTitle(id);
+  await logAudit('worker_approved','worker',id,name,{status:{from:'pending',to:'active'},...(claim?{title:confirmTitle?roleLabel(claim.requested_role)+' confirmed':'left for later'}:{})});
   toast(`${name} approved! ✓`,'ok');loadMgr()
 }
 async function rejU(id,name){
@@ -2160,6 +2172,43 @@ async function withdrawTitleRequest(){
   toast('Request withdrawn','ok');loadMyTitle();
 }
 function signupRoleUpd(){document.getElementById('s-lic').classList.toggle('hidden',!['journeyman','master_electrician'].includes(document.getElementById('scr').value));}
+let mgrTitleReqs=[];
+function licenseCell(p){
+  if(!p.license_number&&!p.license_expires)return '<span style="color:var(--mut)">—</span>';
+  return escHtml(p.license_number||'—')+(p.license_state?'<br><span style="color:var(--mut);font-size:.75rem">'+escHtml(p.license_state)+'</span>':'')+(p.license_expires?'<br><span style="font-size:.75rem">Exp. '+escHtml(fmtD(p.license_expires))+'</span>'+licenseExpiryNote(p.license_expires):'');
+}
+function renderTitleRequests(people){
+  const byId=Object.fromEntries(people.map(p=>[p.id,p]));
+  const active=mgrTitleReqs.filter(r=>byId[r.user_id]?.status==='active');
+  document.getElementById('tc-wrap').classList.toggle('hidden',!active.length);
+  document.getElementById('tctbody').innerHTML=active.map(r=>{const p=byId[r.user_id];return '<tr>'+
+    '<td><div class="cell-person">'+avatarHtml(p)+'<strong>'+escHtml(p.full_name||p.username)+'</strong></div></td>'+
+    '<td>'+escHtml(roleLabel(p.company_role||'apprentice'))+' → <strong>'+escHtml(roleLabel(r.requested_role))+'</strong></td>'+
+    '<td>'+licenseCell({license_number:r.license_number,license_state:r.license_state,license_expires:r.license_expires})+(r.photo_path?'<br><a href="#" data-path="'+escHtml(r.photo_path)+'" onclick="viewLicensePhoto(this.dataset.path);return false">View license photo</a>':'<br><span style="color:var(--mut);font-size:.75rem">No photo</span>')+'</td>'+
+    '<td style="color:var(--mut);font-size:.78rem">'+escHtml(fmtD(isoLocal(new Date(r.created_at))))+'</td>'+
+    '<td><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bsm bapp" data-id="'+escHtml(r.id)+'" onclick="decideTitle(this.dataset.id,true)">Approve</button><button class="bsm brej" data-id="'+escHtml(r.id)+'" onclick="decideTitle(this.dataset.id,false)">Reject</button></div></td></tr>';}).join('');
+  hydrateAvatars(document.getElementById('tctbody'));
+}
+function claimNote(u){
+  const r=mgrTitleReqs.find(x=>x.user_id===u.id);if(!r)return '';
+  return '<br><span style="font-size:.75rem;color:#7a5b00">Says: '+escHtml(roleLabel(r.requested_role))+(r.license_number?' · Lic. '+escHtml(r.license_number):'')+(r.license_expires?' · exp. '+escHtml(fmtD(r.license_expires)):'')+'</span>';
+}
+async function decideTitle(id,approve){
+  const r=mgrTitleReqs.find(x=>x.id===id);if(!r)return;
+  const p=mgrWorkers.find(w=>w.id===r.user_id)||{};const name=p.full_name||p.username||'Worker';
+  let note='';
+  if(approve){if(!confirm('Approve '+name+' as '+roleLabel(r.requested_role)+'?'))return;}
+  else{note=prompt('Why is this not approved? '+name+' will see this note.')||'';if(!note.trim())return toast('Add a reason to reject the request.','er');}
+  const{error}=await sb.rpc('decide_title_change',{p_id:id,p_approve:approve,p_note:note||null});
+  if(error)return toast(error.message,'er');
+  await logAudit(approve?'title_change_approved':'title_change_rejected','profile',r.user_id,name,{title:{from:roleLabel(p.company_role||'apprentice'),to:roleLabel(r.requested_role)},license_number:r.license_number||null,note:note||null});
+  toast(approve?name+' is now '+roleLabel(r.requested_role)+' ✓':'Request rejected','ok');loadMgr();
+}
+async function approveClaimedTitle(userId){
+  const r=mgrTitleReqs.find(x=>x.user_id===userId&&x.status==='pending');if(!r)return;
+  const{error}=await sb.rpc('decide_title_change',{p_id:r.id,p_approve:true,p_note:'Confirmed when the account was approved'});
+  if(error)toast('Account approved, but the title was not confirmed: '+error.message,'er');
+}
 function closeMo(id){document.getElementById(id).classList.remove('open')}
 document.querySelectorAll('.mo').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
 
