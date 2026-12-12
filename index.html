@@ -264,6 +264,15 @@ thead th,.dtable th{font-size:12.5px}
 .dtitle{flex-direction:row!important;align-items:baseline;gap:8px}
 .ddate{font-size:14px}
 </style>
+<style id="worker-tabs">
+.wtabs{margin-bottom:20px}
+.wtabs .mtab{font-size:15px;font-weight:700;min-height:44px}
+#worker-view.on-vac #wdock{display:none!important}
+#worker-view.on-vac .wrap{padding-bottom:24px}
+#wpane-vac .vreq-card{margin-top:0}
+@media(max-width:600px){.wtabs{display:grid;grid-template-columns:1fr 1fr}.wtabs .mtab{font-size:15px}}
+@media print{.wtabs{display:none!important}}
+</style>
 </head>
 <body>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
@@ -324,7 +333,7 @@ thead th,.dtable th{font-size:12.5px}
   </div>
 
   <div id="worker-view" class="hidden"><div id="wdock" role="region" aria-label="This week"><div><div class="dk-hrs"><span id="dk-tot">0</span><small>hrs</small></div><div class="dk-lbl" id="dk-lbl">this week</div></div><div id="dk-act"></div></div>
-    <div class="wrap"><header class="view-intro"><div><small>YOUR WORKWEEK, AT A GLANCE</small><h1>My timesheet</h1><p>Log your hours. Stay on track. Make every day count.</p></div><div class="intro-mark" aria-hidden="true">ϟ</div></header>
+    <div class="wrap"><header class="view-intro"><div><small>YOUR WORKWEEK, AT A GLANCE</small><h1>My timesheet</h1><p>Log your hours. Stay on track. Make every day count.</p></div><div class="intro-mark" aria-hidden="true">ϟ</div></header><div class="mtabs wtabs" role="tablist" aria-label="My work"><button type="button" class="mtab active" id="wtab-ts" role="tab" aria-selected="true" aria-controls="wpane-ts" onclick="wTab('ts')">Timesheet</button><button type="button" class="mtab" id="wtab-vac" role="tab" aria-selected="false" aria-controls="wpane-vac" onclick="wTab('vac')">Time off</button></div><div id="wpane-ts" role="tabpanel" aria-labelledby="wtab-ts">
       <div class="wnav">
         <button class="wnbtn" onclick="chWeek(-1)">‹</button>
         <div class="wlabel" id="wlabel"></div>
@@ -343,6 +352,7 @@ thead th,.dtable th{font-size:12.5px}
       </div>
       <div style="display:flex;align-items:center;gap:12px;margin:12px 0"><span id="save-status" role="status" aria-live="polite">Ready to enter hours</span><button id="save-retry" class="bsm bview hidden" onclick="savTS()">Retry Save</button></div><div class="abar" id="wabar"></div>
       <p class="hint">Hours auto-save. Submit when your week is complete for manager review.</p>
+      </div><div id="wpane-vac" class="hidden" role="tabpanel" aria-labelledby="wtab-vac">
       <div class="vreq-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
           <div>
@@ -363,6 +373,7 @@ thead th,.dtable th{font-size:12.5px}
           <div class="stitle" style="font-size:1rem;margin-bottom:.75rem">My Vacation Requests</div>
 <div id="my-vacation-balance" style="margin:16px 0"></div>          <div class="twrap"><table><thead><tr><th>Dates</th><th>Type</th><th>Status</th><th>Manager Note</th><th>Action</th></tr></thead><tbody id="my-vtbody"></tbody></table></div>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -909,6 +920,19 @@ function updateTotals(){
   updDock();
 }
 function roleLabel(v){const m={apprentice:'Apprentice',journeyman:'Journeyman',master_electrician:'Master Electrician',helper:'Helper',foreman:'Foreman',manager:'Manager',worker:'Worker'};return m[v]||String(v||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
+let wCurrentTab='ts';
+function wTab(t){
+  wCurrentTab=t;
+  const vac=t==='vac',view=document.getElementById('worker-view');
+  document.getElementById('wpane-ts').classList.toggle('hidden',vac);
+  document.getElementById('wpane-vac').classList.toggle('hidden',!vac);
+  view.classList.toggle('on-vac',vac);
+  [['wtab-ts',!vac],['wtab-vac',vac]].forEach(([id,on])=>{const b=document.getElementById(id);b.classList.toggle('active',on);b.setAttribute('aria-selected',on)});
+  const h=document.querySelector('#worker-view .view-intro h1'),p=document.querySelector('#worker-view .view-intro p');
+  if(vac){h.textContent='Time off';p.classList.remove('due-late');p.textContent='Request days off and check your balance.';loadMyVacations();}
+  else{h.textContent='My timesheet';updDue();}
+  window.scrollTo(0,0);
+}
 function updDock(){
   const tot=document.getElementById('dk-tot');if(!tot)return;
   const t=parseFloat(document.getElementById('tot')?.textContent)||0,ot=Math.max(0,t-40);
@@ -919,6 +943,7 @@ function updDock(){
   else act.innerHTML='<span class="dk-state">'+(s==='approved'?'Approved':'Submitted')+'</span>';
 }
 function updDue(){
+  if(typeof wCurrentTab!=='undefined'&&wCurrentTab==='vac')return;
   const p=document.querySelector('#worker-view .view-intro p');if(!p||!cWeek)return;
   const s=cTS?.status||'draft',due=new Date(wkStart(cWeek));due.setDate(due.getDate()+7);
   const day=due.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
