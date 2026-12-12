@@ -40,6 +40,10 @@
  return db;
  }
  let db;try{const saved=JSON.parse(localStorage.getItem(STORE)||'null');db=saved?.seedDate===date(today)?saved.db:null}catch(e){}if(!db)db=seed();
+ if(!db.company_holidays){const hol=y=>{const d=(m,day)=>new Date(y,m,day,12),nth=(m,dow,n)=>{const x=d(m,1);x.setDate(1+((dow-x.getDay()+7)%7)+(n-1)*7);return x},last=(m,dow)=>{const x=new Date(y,m+1,0,12);x.setDate(x.getDate()-((x.getDay()-dow+7)%7));return x},tg=nth(10,4,4),tf=new Date(tg);tf.setDate(tf.getDate()+1);
+  return [[d(0,1),"New Year's Day"],[last(4,1),'Memorial Day'],[d(6,4),'Independence Day'],[nth(8,1,1),'Labor Day'],[tg,'Thanksgiving'],[tf,'Day after Thanksgiving'],[d(11,24),'Christmas Eve'],[d(11,25),'Christmas Day']].filter(([dt])=>dt.getDay()!==0&&dt.getDay()!==6).map(([dt,name])=>({holiday_date:date(dt),name,hours:8,created_at:new Date().toISOString()}))};
+  db.company_holidays=hol(today.getFullYear());}
+
  let activeId='demo-manager';
  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({seedDate:date(today),db}))}catch(e){}};
  const copy=v=>JSON.parse(JSON.stringify(v));const uid=()=> 'demo-'+crypto.randomUUID();

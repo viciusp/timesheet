@@ -296,6 +296,15 @@ thead th,.dtable th{font-size:12.5px}
 @media(min-width:760px){.toff-types{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.toff-dates{grid-template-columns:1fr}}
 </style>
+<style id="holidays-tab">
+.ho-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.ho-year{display:flex;align-items:center;gap:10px}.ho-year strong{font-size:18px;min-width:52px;text-align:center}
+.ho-usual{margin-bottom:16px}
+.ho-add{display:grid;grid-template-columns:170px 1fr 120px auto;gap:12px;align-items:end;margin-bottom:12px}
+.ho-add .fg{margin:0}
+.ho-wd{color:var(--mut);font-size:.85rem}
+@media(max-width:700px){.ho-add{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
@@ -417,6 +426,7 @@ thead th,.dtable th{font-size:12.5px}
         <button class="mtab" onclick="mTab('pr')">Payroll</button>
         <button class="mtab" onclick="mTab('vr')">Time Off Requests</button>
         <button class="mtab" onclick="mTab('vc')">Time Off Calendar</button>
+        <button class="mtab" onclick="mTab('ho')">Holidays</button>
       </div>
       <div id="ts-panel">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
@@ -475,6 +485,21 @@ thead th,.dtable th{font-size:12.5px}
           <button class="btn bsave" onclick="loadManagerVacations()">Refresh</button>
         </div>
         <div class="twrap"><table><thead><tr><th>Worker</th><th>Dates</th><th>Type</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="mgr-vtbody"></tbody></table></div>
+      </div>
+      <div id="ho-panel" class="hidden">
+        <div class="ho-head">
+          <div><div class="stitle" style="margin:0">Paid holidays</div><p class="hint" style="margin-top:6px">Each date shows on every worker's timesheet as paid holiday hours. Workers called in can still enter the hours they work.</p></div>
+          <div class="ho-year"><button class="bsm bview" onclick="hoYear(-1)" aria-label="Previous year">‹</button><strong id="ho-year-label"></strong><button class="bsm bview" onclick="hoYear(1)" aria-label="Next year">›</button></div>
+        </div>
+        <button class="btn bsub ho-usual" id="ho-usual" onclick="addUsualHolidays()">Add the usual holidays</button>
+        <div class="ho-add">
+          <div class="fg"><label for="ho-date">Date</label><input type="date" id="ho-date"></div>
+          <div class="fg"><label for="ho-name">Name</label><input type="text" id="ho-name" maxlength="100" placeholder="e.g. Friday after Thanksgiving"></div>
+          <div class="fg"><label for="ho-hours">Paid hours</label><input type="number" id="ho-hours" min="0" max="24" step="0.5" value="8"></div>
+          <button class="btn bsave" onclick="addHoliday()">Add holiday</button>
+        </div>
+        <div id="ho-msg"></div>
+        <div class="twrap"><table><thead><tr><th>Date</th><th>Holiday</th><th>Paid hours</th><th>Action</th></tr></thead><tbody id="ho-tbody"></tbody></table></div>
       </div>
       <div id="vc-panel" class="hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
@@ -701,7 +726,7 @@ function isoD(d){return d.toISOString().split('T')[0]}
 function show(id){document.getElementById(id).classList.remove('hidden')}
 function hide(id){document.getElementById(id).classList.add('hidden')}
 function toast(m,t=''){const e=document.getElementById('toast');e.textContent=m;e.className='show '+t;setTimeout(()=>e.className='',3000)}
-function msg(id,m,t){document.getElementById(id).innerHTML=m?`<div class="amsg ${t}">${m}</div>`:''}
+function msg(id,m,t){document.getElementById(id).innerHTML=m?`<div class="amsg ${t}">${escHtml(m)}</div>`:''}
 
 function swTab(t){
   if(recoveryMode)return;
@@ -1262,14 +1287,74 @@ async function loadMgr(){
 }
 
 function mTab(t){
-  const tabs=['ts','wk','pa','au','pr','vr','vc'];
+  const tabs=['ts','wk','pa','au','pr','vr','vc','ho'];
   tabs.forEach(p=>{document.getElementById(p+'-panel')?.classList.toggle('hidden',p!==t)});
-  document.querySelectorAll('.mtab').forEach((el,i)=>el.classList.toggle('active',tabs[i]===t));
+  document.querySelectorAll('#manager-view .mtab').forEach((el,i)=>el.classList.toggle('active',tabs[i]===t));
   if(t==='wk') loadMgr();
   if(t==='pr') loadPayroll();
   if(t==='vr') loadManagerVacations();
   if(t==='vc') loadVacationCalendar();
+  if(t==='ho') loadHolidays();
 }
+let hoYearSel=new Date().getFullYear();
+function isoLocal(dt){return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')}
+function usualHolidays(y){
+  const d=(m,day)=>new Date(y,m,day,12);
+  const nth=(m,dow,n)=>{const x=d(m,1);x.setDate(1+((dow-x.getDay()+7)%7)+(n-1)*7);return x};
+  const last=(m,dow)=>{const x=new Date(y,m+1,0,12);x.setDate(x.getDate()-((x.getDay()-dow+7)%7));return x};
+  const tg=nth(10,4,4),tf=new Date(tg);tf.setDate(tf.getDate()+1);
+  return [[d(0,1),"New Year's Day"],[last(4,1),'Memorial Day'],[d(6,4),'Independence Day'],[nth(8,1,1),'Labor Day'],[tg,'Thanksgiving'],[tf,'Day after Thanksgiving'],[d(11,24),'Christmas Eve'],[d(11,25),'Christmas Day']].map(([dt,name])=>({date:isoLocal(dt),name,dow:dt.getDay()}));
+}
+function hoYear(n){hoYearSel+=n;loadHolidays();}
+async function loadHolidays(){
+  const tb=document.getElementById('ho-tbody');if(!tb)return;
+  document.getElementById('ho-year-label').textContent=hoYearSel;
+  document.getElementById('ho-usual').textContent='Add the usual holidays for '+hoYearSel;
+  tb.innerHTML='<tr><td colspan="4" class="empty">Loading holidays...</td></tr>';
+  const{data,error}=await sb.from('company_holidays').select('*').gte('holiday_date',hoYearSel+'-01-01').lte('holiday_date',hoYearSel+'-12-31').order('holiday_date',{ascending:true});
+  if(error){tb.innerHTML='<tr><td colspan="4" class="empty">Could not load holidays: '+escHtml(error.message)+'</td></tr>';return;}
+  tb.innerHTML=!(data?.length)?'<tr><td colspan="4" class="empty">No paid holidays set for '+hoYearSel+' yet. Use "Add the usual holidays" to start.</td></tr>':data.map(h=>{
+    const dt=new Date(h.holiday_date+'T12:00:00');
+    return '<tr><td><strong>'+escHtml(dt.toLocaleDateString('en-US',{month:'short',day:'numeric'}))+'</strong> <span class="ho-wd">'+escHtml(dt.toLocaleDateString('en-US',{weekday:'long'}))+'</span></td><td>'+escHtml(h.name)+'</td><td>'+escHtml(Number(h.hours))+' hrs</td><td><button class="bsm brej" data-date="'+escHtml(h.holiday_date)+'" data-name="'+escHtml(h.name)+'" onclick="removeHoliday(this.dataset.date,this.dataset.name)">Remove</button></td></tr>';
+  }).join('');
+}
+async function addHoliday(){
+  const date=document.getElementById('ho-date').value,name=document.getElementById('ho-name').value.trim(),hours=parseFloat(document.getElementById('ho-hours').value);
+  if(!date)return msg('ho-msg','Pick the holiday date.','err');
+  if(!name)return msg('ho-msg','Type a name for the holiday.','err');
+  if(isNaN(hours)||hours<0||hours>24)return msg('ho-msg','Paid hours must be between 0 and 24.','err');
+  const{data:dup}=await sb.from('company_holidays').select('holiday_date').eq('holiday_date',date);
+  if(dup?.length)return msg('ho-msg','That date is already on the list.','err');
+  const{error}=await sb.from('company_holidays').insert({holiday_date:date,name,hours});
+  if(error)return msg('ho-msg',error.code==='23505'?'That date is already on the list.':'Could not add the holiday: '+error.message,'err');
+  await logAudit('holiday_added','holiday',null,name,{date,hours});
+  document.getElementById('ho-date').value='';document.getElementById('ho-name').value='';document.getElementById('ho-hours').value='8';
+  msg('ho-msg','Added '+name+'.','ok');hoYearSel=Number(date.slice(0,4));loadHolidays();
+}
+async function removeHoliday(date,name){
+  if(!confirm('Remove '+name+' ('+fmtD(date)+') from paid holidays?'))return;
+  const{error}=await sb.from('company_holidays').delete().eq('holiday_date',date);
+  if(error)return msg('ho-msg','Could not remove the holiday: '+error.message,'err');
+  await logAudit('holiday_removed','holiday',null,name,{date});
+  msg('ho-msg','Removed '+name+'.','ok');loadHolidays();
+}
+async function addUsualHolidays(){
+  const y=hoYearSel;
+  const{data:existing,error:e1}=await sb.from('company_holidays').select('holiday_date').gte('holiday_date',y+'-01-01').lte('holiday_date',y+'-12-31');
+  if(e1)return msg('ho-msg','Could not check the list: '+e1.message,'err');
+  const have=new Set((existing||[]).map(h=>h.holiday_date)),add=[],weekend=[];
+  for(const h of usualHolidays(y)){
+    if(have.has(h.date))continue;
+    if(h.dow===0||h.dow===6){weekend.push(h.name+' ('+(h.dow===6?'Saturday':'Sunday')+')');continue;}
+    add.push({holiday_date:h.date,name:h.name,hours:8});
+  }
+  if(add.length){const{error}=await sb.from('company_holidays').insert(add);if(error)return msg('ho-msg','Could not add holidays: '+error.message,'err');
+    await logAudit('holidays_added','holiday',null,'Usual holidays '+y,{added:add.map(h=>h.name).join(', ')});}
+  let text=add.length?'Added '+add.length+' holiday'+(add.length===1?'':'s')+' for '+y+'.':'All the usual weekday holidays for '+y+' are already on the list.';
+  if(weekend.length)text+=' Not added because they fall on a weekend: '+weekend.join(', ')+'. If Warren gives a weekday off instead, add it below.';
+  msg('ho-msg',text,add.length?'ok':'info');loadHolidays();
+}
+
 
 
 function openWorkerEdit(id){
