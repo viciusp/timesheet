@@ -499,7 +499,7 @@ thead th,.dtable th{font-size:12.5px}
       </div>
       <div id="vr-panel" class="hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
-          <div class="stitle" style="margin:0">Vacation Requests</div>
+          <div class="stitle" style="margin:0">Time off requests</div>
           <button class="btn bsave" onclick="loadManagerVacations()">Refresh</button>
         </div>
         <div class="twrap"><table><thead><tr><th>Worker</th><th>Dates</th><th>Type</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="mgr-vtbody"></tbody></table></div>
@@ -522,7 +522,7 @@ thead th,.dtable th{font-size:12.5px}
       <div id="vc-panel" class="hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
           <div>
-            <div class="stitle" style="margin:0">Manager Vacation Calendar</div>
+            <div class="stitle" style="margin:0">Time off calendar</div>
             <div id="vc-label" style="color:var(--mut);font-size:.82rem;margin-top:4px"></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -642,12 +642,13 @@ thead th,.dtable th{font-size:12.5px}
 <div class="mo" id="vacationmodal">
   <div class="mbox" style="max-width:520px">
     <button class="mclose" onclick="closeMo('vacationmodal')">✕</button>
-    <div class="mtitle" id="va-title">Vacation Request</div>
+    <div class="mtitle" id="va-title">Time off request</div>
     <input type="hidden" id="va-id">
     <input type="hidden" id="va-action">
     <div id="va-summary" style="color:var(--mut);font-size:.9rem;margin-bottom:1rem"></div>
+    <div id="va-conflict"></div>
     <div class="fg"><label>Manager Note</label><textarea class="narea" id="va-note" placeholder="Optional note to worker"></textarea></div>
-    <div class="macts">
+    <div class="macts" id="va-acts">
       <button class="btn bsub" onclick="saveVacationDecision()">Save Decision</button>
       <button class="btn bsave" onclick="closeMo('vacationmodal')">Cancel</button>
     </div>
@@ -1781,7 +1782,7 @@ function openVacationDetails(id){
  const r=managerVacationRows.find(x=>x.id===id);if(!r)return;
  let modal=document.getElementById('vac-detail-modal');
  if(!modal){modal=document.createElement('div');modal.id='vac-detail-modal';modal.className='mo';document.body.appendChild(modal);}
- modal.innerHTML='<div class="mbox"><button class="mclose" onclick="closeMo(&quot;vac-detail-modal&quot;)">×</button><div class="mtitle">Vacation request</div><div id="vd-summary"></div><form id="vd-form"><div class="frow"><div class="fg"><label>Start date</label><input type="date" id="vd-start" required></div><div class="fg"><label>End date</label><input type="date" id="vd-end" required></div></div><div class="fg"><label>Type</label><select id="vd-type"><option value="vacation">Paid vacation day</option><option value="unpaid">Unpaid day off</option><option value="sick">Sick day (unpaid)</option><option value="other">Other</option></select></div><div class="fg"><label>Worker request details</label><textarea id="vd-notes" class="narea"></textarea></div><div class="fg"><label>Status</label><select id="vd-status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div><div class="fg"><label>Manager note / reason for change</label><textarea id="vd-manager" class="narea"></textarea></div><div id="vd-error" role="status"></div><div class="macts"><button type="button" class="btn bsave" id="vd-edit">Edit request</button><button class="btn bsub hidden" id="vd-save">Save changes</button><button type="button" class="btn bsave" onclick="closeMo(&quot;vac-detail-modal&quot;)">Close</button></div></form></div>';
+ modal.innerHTML='<div class="mbox"><button class="mclose" onclick="closeMo(&quot;vac-detail-modal&quot;)">×</button><div class="mtitle">Time off request</div><div id="vd-summary"></div><form id="vd-form"><div class="frow"><div class="fg"><label>Start date</label><input type="date" id="vd-start" required></div><div class="fg"><label>End date</label><input type="date" id="vd-end" required></div></div><div class="fg"><label>Type</label><select id="vd-type"><option value="vacation">Paid vacation day</option><option value="unpaid">Unpaid day off</option><option value="sick">Sick day (unpaid)</option><option value="other">Other</option></select></div><div class="fg"><label>Worker request details</label><textarea id="vd-notes" class="narea"></textarea></div><div class="fg"><label>Status</label><select id="vd-status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div><div class="fg"><label>Manager note / reason for change</label><textarea id="vd-manager" class="narea"></textarea></div><div id="vd-error" role="status"></div><div class="macts"><button type="button" class="btn bsave" id="vd-edit">Edit request</button><button class="btn bsub hidden" id="vd-save">Save changes</button><button type="button" class="btn bsave" onclick="closeMo(&quot;vac-detail-modal&quot;)">Close</button></div></form></div>';
  const timestamp=value=>value?new Date(value).toLocaleString():'Not recorded';
  document.getElementById('vd-summary').innerHTML='<strong>'+escHtml(r.worker?.full_name||'Worker')+'</strong><p class="hint">Requested: '+escHtml(timestamp(r.created_at))+'<br>Last decision: '+escHtml(timestamp(r.decided_at))+'<br>Last updated: '+escHtml(timestamp(r.updated_at))+'</p>';
  document.getElementById('vd-summary').innerHTML+=cancellationDescription(r)+(r.cancellation_requested_at?'<p class="hint">Cancellation requested: '+escHtml(timestamp(r.cancellation_requested_at))+'<br>Cancellation decision: '+escHtml(timestamp(r.cancellation_decided_at))+'</p>':'');
@@ -1791,7 +1792,7 @@ function openVacationDetails(id){
  document.getElementById('vd-form').onsubmit=event=>{event.preventDefault();saveVacationDetails(id);};
  openMo('vac-detail-modal');
 }
-async function saveVacationDetails(id){
+async function saveVacationDetails(id,force=false){
  if(cProfile?.role!=='manager')return;
  const r=managerVacationRows.find(x=>x.id===id);if(!r)return;
  if(r.cancellation_status==='pending')return toast('Resolve the cancellation request before editing this vacation.','er');
@@ -1801,12 +1802,21 @@ async function saveVacationDetails(id){
  if(!changes.start_date||!changes.end_date||changes.end_date<changes.start_date){errorBox.textContent='Choose valid dates; end date must be on or after start date.';return;}
  if(r.status==='approved'&&changes.status==='rejected'&&!changes.manager_note){errorBox.textContent='Enter a reason for rejecting an approved request.';return;}
  const btn=document.getElementById('vd-save');btn.disabled=true;errorBox.textContent='Saving…';
+ const approving=changes.status==='approved'&&(r.status!=='approved'||changes.start_date!==r.start_date||changes.end_date!==r.end_date);
+ let removed=[];
  try{
+ if(approving){
+  if(!force){const c=await sb.rpc('time_off_conflicts',{p_request:id,p_start:changes.start_date,p_end:changes.end_date});if(c.error)throw c.error;
+   if(c.data?.length){errorBox.innerHTML=conflictHtml(r.worker?.full_name||'This worker',c.data)+'<button type="button" class="btn bsub" style="margin-top:8px" onclick="saveVacationDetails(\''+escHtml(id)+'\',true)">Approve anyway and remove these hours</button>';return;}}
+  else{const a=await sb.rpc('approve_time_off',{p_request:id,p_start:changes.start_date,p_end:changes.end_date,p_remove_hours:true,p_note:changes.manager_note});if(a.error)throw a.error;removed=a.data||[];
+   delete changes.status;delete changes.start_date;delete changes.end_date;delete changes.decided_by;delete changes.decided_at;}
+ }
  if(changes.status!==r.status){changes.decided_by=changes.status==='pending'?null:cUser.id;changes.decided_at=changes.status==='pending'?null:new Date().toISOString();}
  changes.updated_at=new Date().toISOString();
- let query=sb.from('vacation_requests').update(changes).eq('id',id);if(r.updated_at)query=query.eq('updated_at',r.updated_at);
+ let query=sb.from('vacation_requests').update(changes).eq('id',id);if(r.updated_at&&!removed.length&&!force)query=query.eq('updated_at',r.updated_at);
  const {error}=await query.select('id').single();if(error)throw error;
- const audit={};for(const key of ['start_date','end_date','request_type','notes','status','manager_note'])if((r[key]??null)!==(changes[key]??null))audit[key]={from:r[key]??null,to:changes[key]??null};
+ const audit={};for(const key of ['start_date','end_date','request_type','notes','status','manager_note'])if(key in changes&&(r[key]??null)!==(changes[key]??null))audit[key]={from:r[key]??null,to:changes[key]??null};
+ if(force)audit.status={from:r.status,to:'approved'};if(removed.length)audit.removed_hours=removed.map(c=>fmtDayShort(c.date)+' '+c.hours+' hrs').join(', ');
  await logAudit('vacation_request_edited','vacation_request',id,r.worker?.full_name||'Worker',audit);
  closeMo('vac-detail-modal');toast('Vacation request updated','ok');await loadMgr();
  }catch(e){errorBox.textContent='Could not save. The request may have changed; close and refresh before retrying. '+e.message;}finally{btn.disabled=false;}
@@ -1818,21 +1828,57 @@ function openVacationDecision(id,action){
   document.getElementById('va-id').value=id;
   document.getElementById('va-action').value=action;
   document.getElementById('va-note').value='';
-  document.getElementById('va-title').textContent=action==='approved'?'Approve Vacation':'Reject Vacation';
+  document.getElementById('va-title').textContent=action==='approved'?'Approve time off':'Reject time off';
   document.getElementById('va-summary').innerHTML=`<strong style="color:var(--ink)">${escHtml(r.worker?.full_name||'Worker')}</strong><br>${fmtVacRange(r)}<br><span style="text-transform:capitalize">${escHtml(leaveLabel(r.request_type))}</span>${r.notes?`<br>Note: ${escHtml(r.notes)}`:''}`;
+  document.getElementById('va-conflict').innerHTML='';vaButtons(false);
   openMo('vacationmodal');
+  if(action==='approved')checkVaConflicts(id,r.worker?.full_name||'This worker');
 }
 
-async function saveVacationDecision(){
+let vaConflicts=[];
+function fmtDayShort(iso){return new Date(String(iso)+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
+function conflictHtml(name,list){
+  return '<div class="amsg err" style="text-align:left"><strong>'+escHtml(name)+' has hours logged on days in this request:</strong><ul style="margin:6px 0 8px 18px">'+
+    list.map(c=>'<li>'+escHtml(fmtDayShort(c.date))+' · '+escHtml(c.hours)+' hrs'+(c.job_code?' · job '+escHtml(c.job_code):'')+' ('+escHtml(c.timesheet_status)+' timesheet)</li>').join('')+
+    '</ul>If they worked, reject the request. If you approve, those hours will be removed and replaced with time off.</div>';
+}
+function vaButtons(conflict){
+  document.getElementById('va-acts').innerHTML=conflict
+    ?'<button class="btn bsave" onclick="rejectWorked()">Reject: they worked</button><button class="btn bsub" onclick="saveVacationDecision(true)">Approve anyway</button><button class="btn bsave" onclick="closeMo(\'vacationmodal\')">Cancel</button>'
+    :'<button class="btn bsub" onclick="saveVacationDecision()">Save Decision</button><button class="btn bsave" onclick="closeMo(\'vacationmodal\')">Cancel</button>';
+}
+async function checkVaConflicts(id,name){
+  vaConflicts=[];document.getElementById('va-conflict').innerHTML='<p class="hint">Checking the timesheet for these days…</p>';
+  const{data,error}=await sb.rpc('time_off_conflicts',{p_request:id});
+  if(error){document.getElementById('va-conflict').innerHTML='<div class="amsg err">Could not check the timesheet: '+escHtml(error.message)+'</div>';vaButtons(false);return;}
+  vaConflicts=data||[];
+  document.getElementById('va-conflict').innerHTML=vaConflicts.length?conflictHtml(name,vaConflicts):'';
+  vaButtons(vaConflicts.length>0);
+}
+function rejectWorked(){
+  document.getElementById('va-action').value='rejected';
+  const n=document.getElementById('va-note');if(!n.value.trim())n.value='You logged work hours on this day, so the time off was not approved.';
+  saveVacationDecision(false);
+}
+
+async function saveVacationDecision(force=false){
   const id=document.getElementById('va-id').value;
   const action=document.getElementById('va-action').value;
   const note=document.getElementById('va-note').value.trim();
   const r=managerVacationRows.find(x=>x.id===id);
-  const {error}=await sb.from('vacation_requests').update({status:action,manager_note:note||null,decided_by:cUser.id,decided_at:new Date().toISOString()}).eq('id',id);
-  if(error) return toast(error.message,'er');
-  await logAudit(action==='approved'?'vacation_approved':'vacation_rejected','vacation_request',id,r?.worker?.full_name||'Worker',{dates:r?`${r.start_date} to ${r.end_date}`:'',status:{from:r?.status||'pending',to:action},manager_note:note});
+  let removed=[];
+  if(action==='approved'&&force){
+    const res=await sb.rpc('approve_time_off',{p_request:id,p_remove_hours:true,p_note:note||null});
+    if(res.error) return toast(res.error.message,'er');removed=res.data||[];
+  }else{
+    const {error}=await sb.from('vacation_requests').update({status:action,manager_note:note||null,decided_by:cUser.id,decided_at:new Date().toISOString()}).eq('id',id);
+    if(error){if(/already logged/i.test(error.message||''))return checkVaConflicts(id,r?.worker?.full_name||'This worker');return toast(error.message,'er');}
+  }
+  const details={dates:r?`${r.start_date} to ${r.end_date}`:'',status:{from:r?.status||'pending',to:action},manager_note:note};
+  if(removed.length)details.removed_hours=removed.map(c=>fmtDayShort(c.date)+' '+c.hours+' hrs').join(', ');
+  await logAudit(action==='approved'?'vacation_approved':'vacation_rejected','vacation_request',id,r?.worker?.full_name||'Worker',details);
   closeMo('vacationmodal');
-  toast(action==='approved'?'Vacation approved ✓':'Vacation rejected','ok');
+  toast(action==='approved'?(removed.length?'Time off approved. Removed '+removed.reduce((s,c)=>s+Number(c.hours),0)+' logged hrs.':'Time off approved ✓'):'Time off rejected','ok',removed.length?7000:3000);
   loadManagerVacations();
   loadVacationCalendar();
 }

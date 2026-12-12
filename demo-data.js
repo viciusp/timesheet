@@ -79,6 +79,13 @@
  if(!p.p_user)return {data:copy(db.profiles.filter(w=>w.status==='active'&&w.id!==activeId&&db.timesheets.some(t=>t.user_id===w.id&&t.week_start===p.p_week))),error:null};
  const ts=db.timesheets.find(t=>t.user_id===p.p_user&&t.week_start===p.p_week);return {data:copy(db.timesheet_entries.filter(e=>e.timesheet_id===ts?.id&&e.day_index===p.p_day)),error:null};
  }
+ const conflictsFor=(uid,s,e)=>{const out={};for(const t of db.timesheets.filter(t=>t.user_id===uid)){for(const en of db.timesheet_entries.filter(x=>x.timesheet_id===t.id&&(+x.hours||0)>0)){const d=new Date(t.week_start+'T12:00:00');d.setDate(d.getDate()+en.day_index);const iso=date(d);if(iso<s||iso>e)continue;const o=out[iso]||(out[iso]={date:iso,hours:0,job_code:[],timesheet_status:t.status});o.hours+=+en.hours||0;if(en.job_code&&!o.job_code.includes(en.job_code))o.job_code.push(en.job_code);}}return Object.values(out).sort((a,b)=>a.date.localeCompare(b.date)).map(o=>({...o,job_code:o.job_code.join(', ')||null}))};
+ if(name==='time_off_conflicts'){const r=db.vacation_requests.find(r=>r.id===p.p_request);if(!r)return {error:{message:'Time off request not found'}};return {data:conflictsFor(r.user_id,p.p_start||r.start_date,p.p_end||r.end_date),error:null};}
+ if(name==='approve_time_off'){const r=db.vacation_requests.find(r=>r.id===p.p_request);if(!r)return {error:{message:'Time off request not found'}};
+  const s=p.p_start||r.start_date,e=p.p_end||r.end_date,c=conflictsFor(r.user_id,s,e);
+  if(c.length&&!p.p_remove_hours)return {error:{message:'Hours are already logged on days in this time off. Reject the request, or use Approve anyway to remove those hours.'}};
+  for(const t of db.timesheets.filter(t=>t.user_id===r.user_id)){const before=db.timesheet_entries.length;db.timesheet_entries=db.timesheet_entries.filter(x=>{if(x.timesheet_id!==t.id)return true;const d=new Date(t.week_start+'T12:00:00');d.setDate(d.getDate()+x.day_index);const iso=date(d);return iso<s||iso>e});if(db.timesheet_entries.length!==before)t.total_hours=db.timesheet_entries.filter(x=>x.timesheet_id===t.id).reduce((a,x)=>a+(+x.hours||0),0);}
+  Object.assign(r,{status:'approved',start_date:s,end_date:e,manager_note:p.p_note||r.manager_note||null,decided_by:activeId,decided_at:new Date().toISOString(),updated_at:new Date().toISOString()});save();return {data:c,error:null};}
  if(name==='save_timesheet_entries'){
  const ts=db.timesheets.find(t=>t.id===p.p_timesheet&&t.user_id===activeId&&t.status==='draft');if(!ts)return {error:{message:'Only your own draft timesheet can be saved'}};
  const list=Array.isArray(p.p_entries)?p.p_entries:[];
