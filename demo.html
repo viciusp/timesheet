@@ -1078,7 +1078,7 @@ async function loadDayInfo(){
     const dt=new Date(cWeek);dt.setDate(dt.getDate()+d);const iso=isoLocal(dt),info=cDayInfo[d];
     info.weekend=dt.getDay()===0||dt.getDay()===6;
     const hol=(h.data||[]).find(x=>x.holiday_date===iso);if(hol)info.holiday={name:hol.name,hours:Number(hol.hours)||0};
-    for(const r of (v.data||[])){if(iso<r.start_date||iso>r.end_date)continue;if(r.status==='approved')info.off={type:r.request_type||'vacation'};else info.pending=true;}
+    if(!info.weekend)for(const r of (v.data||[])){if(iso<r.start_date||iso>r.end_date)continue;if(r.status==='approved')info.off={type:r.request_type||'vacation'};else info.pending=true;}
   }
 }
 function dayLockedOff(d){return !!(cDayInfo[d]||{}).off}
