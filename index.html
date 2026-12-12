@@ -253,6 +253,17 @@ input.hrs[type="number"]{-moz-appearance:textfield;appearance:textfield}</style>
 }
 @media print{#wdock{display:none!important}}
 </style>
+<style id="text-polish">
+.atab,.fg label,.btnp,.rpill,.wsbadge,.dname,.ef label,.tcard .tl,.btn,.scard .sl,.tsum-card .tl,.weeknav .wnbtn,.mtab,thead th,.sbadge,.bsm,.mtitle,.dtable th,.stitle{text-transform:none;letter-spacing:normal}
+.wsbadge,.sbadge{display:inline-block}
+.wsbadge::first-letter,.sbadge::first-letter{text-transform:uppercase}
+.fg label,.ef label{font-size:13px;font-weight:600}
+.tcard .tl,.tsum-card .tl,.scard .sl{font-size:13px}
+thead th,.dtable th{font-size:12.5px}
+.dname{font-size:16px}
+.dtitle{flex-direction:row!important;align-items:baseline;gap:8px}
+.ddate{font-size:14px}
+</style>
 </head>
 <body>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
@@ -643,6 +654,9 @@ function mgrWeekPhase(d=new Date()){
   return {key:'early',label:'Not Due Yet'};
 }
 function fmtD(d){const dt=new Date(d);return`${dt.getMonth()+1}/${dt.getDate()}/${dt.getFullYear()}`}
+function fmtShort(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function fmtRange(a,b){const x=new Date(a),y=new Date(b);return fmtShort(x)+' – '+(x.getMonth()===y.getMonth()?y.getDate():fmtShort(y))+', '+y.getFullYear()}
+
 function isoD(d){return d.toISOString().split('T')[0]}
 function show(id){document.getElementById(id).classList.remove('hidden')}
 function hide(id){document.getElementById(id).classList.add('hidden')}
@@ -790,7 +804,7 @@ function chWeek(dir){
 
 async function loadWeek(){
   const we=new Date(cWeek);we.setDate(we.getDate()+6);
-  document.getElementById('wlabel').textContent=`${fmtD(cWeek)} — ${fmtD(we)}`;
+  document.getElementById('wlabel').textContent=fmtRange(cWeek,we);
   let{data:ts}=await sb.from('timesheets').select('*').eq('user_id',cUser.id).eq('week_start',isoD(cWeek)).order('created_at',{ascending:false}).limit(1).maybeSingle();
   cTS=ts||null;
   let entries=[];
@@ -814,7 +828,7 @@ function renderDays(){
     card.id=`c${d}`;card.className=`dcard${tot>0?' hh':''}${(tot>0||de.length>0)?' exp':''}`;
     card.innerHTML=`
       <div class="dhead" onclick="togDay(${d})">
-        <div class="dtitle"><span class="dname">${DAYS[d]}</span><span class="ddate">${fmtD(dd)}</span></div>
+        <div class="dtitle"><span class="dname">${DAYS[d]}</span><span class="ddate">${fmtShort(dd)}</span></div>
         <div class="dright">
           <span class="dcodes" id="pr${d}">${escHtml(codes)}</span>
           <span class="dhrs${tot===0?' z':''}" id="bd${d}">${tot>0?tot+' hrs':'—'}</span>
