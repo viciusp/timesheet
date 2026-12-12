@@ -652,6 +652,7 @@ function mgrWeekPhase(d=new Date()){
 }
 function fmtD(d){const dt=new Date(d);return`${dt.getMonth()+1}/${dt.getDate()}/${dt.getFullYear()}`}
 function fmtShort(d){return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function fmtWeekIso(s,e){const a=new Date(String(s)+'T12:00:00');if(isNaN(a))return escHtml(s||'');const b=e?new Date(String(e)+'T12:00:00'):new Date(a.getTime()+6*864e5);return fmtRange(a,b)}
 function fmtRange(a,b){const x=new Date(a),y=new Date(b);return fmtShort(x)+' – '+(x.getMonth()===y.getMonth()?y.getDate():fmtShort(y))+', '+y.getFullYear()}
 
 function isoD(d){return d.toISOString().split('T')[0]}
@@ -1166,7 +1167,7 @@ async function loadMgr(){
   tstb.innerHTML=!(wkTS?.length)?`<tr><td colspan="6" class="empty">No submitted timesheets for ${fmtD(reviewWeek)} — ${fmtD(weekEnd)} yet.<br><span style="color:var(--mut);font-size:.82rem">${missingCount} missing${missingCount?`: ${shortNames(missingWorkers,'')}`:''}</span></td></tr>`:
     wkTS.map(t=>{const ot=Math.max(0,(t.total_hours||0)-40);return`<tr>
       <td><strong>${escHtml(t.profiles?.full_name||'—')}</strong></td>
-      <td style="color:var(--mut);font-size:.8rem">${t.week_start}</td>
+      <td style="color:var(--mut);font-size:.8rem;white-space:nowrap">${fmtWeekIso(t.week_start,t.week_end)}</td>
       <td><strong>${t.total_hours||0}</strong></td>
       <td style="color:${ot>0?'var(--red)':'var(--mut)'}">${ot>0?'+'+ot:'—'}</td>
       <td><span class="sbadge ${t.status}">${timesheetStatusLabel(t)}</span></td>
@@ -1336,7 +1337,7 @@ async function viewTS(id){
   let rows='';
   Object.keys(grp).sort((a,b)=>a-b).forEach(d=>{grp[d].forEach((e,i)=>{rows+=`<tr><td>${i===0?DAYS[d]:''}</td><td>${escHtml(e.job_code||'—')}</td><td style="color:var(--mut)">${escHtml(e.description||'')}</td><td>${escHtml(e.hours)}</td></tr>`})});
   const ot=Math.max(0,(ts.total_hours||0)-40);
-  document.getElementById('dtitle').textContent=`${ts.profiles?.full_name} — Week of ${ts.week_start}`;
+  document.getElementById('dtitle').textContent=`${ts.profiles?.full_name} — ${fmtWeekIso(ts.week_start,ts.week_end)}`;
   document.getElementById('dcontent').innerHTML=`
     <div class="dmeta">
       <div class="dmi"><span>Status</span><span class="sbadge ${ts.status}">${timesheetStatusLabel(ts)}</span></div>
