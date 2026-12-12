@@ -40,6 +40,7 @@
  return db;
  }
  let db;try{const saved=JSON.parse(localStorage.getItem(STORE)||'null');db=saved?.seedDate===date(today)?saved.db:null}catch(e){}if(!db)db=seed();
+ if(!db.title_change_requests)db.title_change_requests=[];if(!db.files)db.files={};
  if(!db.company_holidays){const hol=y=>{const d=(m,day)=>new Date(y,m,day,12),nth=(m,dow,n)=>{const x=d(m,1);x.setDate(1+((dow-x.getDay()+7)%7)+(n-1)*7);return x},last=(m,dow)=>{const x=new Date(y,m+1,0,12);x.setDate(x.getDate()-((x.getDay()-dow+7)%7));return x},tg=nth(10,4,4),tf=new Date(tg);tf.setDate(tf.getDate()+1);
   return [[d(0,1),"New Year's Day"],[last(4,1),'Memorial Day'],[d(6,4),'Independence Day'],[nth(8,1,1),'Labor Day'],[tg,'Thanksgiving'],[tf,'Day after Thanksgiving'],[d(11,24),'Christmas Eve'],[d(11,25),'Christmas Day']].filter(([dt])=>dt.getDay()!==0&&dt.getDay()!==6).map(([dt,name])=>({holiday_date:date(dt),name,hours:8,created_at:new Date().toISOString()}))};
   db.company_holidays=hol(today.getFullYear());}
@@ -68,7 +69,14 @@
  return {data:result,error:null};
  }catch(e){return {data:null,error:{message:e.message}}}}
  }
- const client={from:table=>new Query(table),auth:{
+ const blobToUrl=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)});
+ const storage={from:bucket=>({
+  upload:async(path,file)=>{if(!path.startsWith(activeId+'/'))return {error:{message:'You can only upload your own files.'}};try{db.files[bucket+'/'+path]=await blobToUrl(file);save();return {data:{path},error:null}}catch(e){return {error:{message:'Demo could not store that file.'}}}},
+  createSignedUrl:async path=>({data:{signedUrl:db.files[bucket+'/'+path]||null},error:null}),
+  createSignedUrls:async paths=>({data:paths.map(p=>({path:p,signedUrl:db.files[bucket+'/'+p]||null})),error:null}),
+  remove:async paths=>{paths.forEach(p=>delete db.files[bucket+'/'+p]);save();return {data:[],error:null}}
+ })};
+ const client={storage,from:table=>new Query(table),auth:{
  getSession:async()=>({data:{session:session()},error:null}),onAuthStateChange:fn=>{listeners.push(fn);return {data:{subscription:{unsubscribe(){}}}}},
  signInWithPassword:async({email})=>{const p=db.profiles.find(p=>p.email===email);if(!p)return {error:{message:'Use the demo person selector at the top.'}};activeId=p.id;listeners.forEach(fn=>fn('SIGNED_IN',session()));return {data:{session:session()},error:null}},
  signOut:async()=>{activeId=null;listeners.forEach(fn=>fn('SIGNED_OUT',null));return {error:null}},
@@ -86,6 +94,11 @@
   if(c.length&&!p.p_remove_hours)return {error:{message:'Hours are already logged on days in this time off. Reject the request, or use Approve anyway to remove those hours.'}};
   for(const t of db.timesheets.filter(t=>t.user_id===r.user_id)){const before=db.timesheet_entries.length;db.timesheet_entries=db.timesheet_entries.filter(x=>{if(x.timesheet_id!==t.id)return true;const d=new Date(t.week_start+'T12:00:00');d.setDate(d.getDate()+x.day_index);const iso=date(d);return iso<s||iso>e});if(db.timesheet_entries.length!==before)t.total_hours=db.timesheet_entries.filter(x=>x.timesheet_id===t.id).reduce((a,x)=>a+(+x.hours||0),0);}
   Object.assign(r,{status:'approved',start_date:s,end_date:e,manager_note:p.p_note||r.manager_note||null,decided_by:activeId,decided_at:new Date().toISOString(),updated_at:new Date().toISOString()});save();return {data:c,error:null};}
+ if(name==='decide_title_change'){const prof=db.profiles.find(x=>x.id===activeId);if(prof?.role!=='manager')return {error:{message:'Only an active manager can decide title changes'}};
+  const r=db.title_change_requests.find(x=>x.id===p.p_id);if(!r||r.status!=='pending')return {error:{message:'This request was already decided. Refresh the list.'}};
+  if(!p.p_approve&&!String(p.p_note||'').trim())return {error:{message:'Add a note explaining why the request was rejected'}};
+  if(p.p_approve){const w=db.profiles.find(x=>x.id===r.user_id);if(w)Object.assign(w,{company_role:r.requested_role,license_number:r.license_number??w.license_number,license_state:r.license_state??w.license_state,license_expires:r.license_expires??w.license_expires,license_photo_path:r.photo_path??w.license_photo_path});}
+  Object.assign(r,{status:p.p_approve?'approved':'rejected',manager_note:String(p.p_note||'').trim()||null,decided_by:activeId,decided_at:new Date().toISOString()});save();return {data:null,error:null};}
  if(name==='save_timesheet_entries'){
  const ts=db.timesheets.find(t=>t.id===p.p_timesheet&&t.user_id===activeId&&t.status==='draft');if(!ts)return {error:{message:'Only your own draft timesheet can be saved'}};
  const list=Array.isArray(p.p_entries)?p.p_entries:[];
