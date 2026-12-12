@@ -305,6 +305,18 @@ thead th,.dtable th{font-size:12.5px}
 .ho-wd{color:var(--mut);font-size:.85rem}
 @media(max-width:700px){.ho-add{grid-template-columns:1fr}}
 </style>
+<style id="day-status">
+.dtag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px;margin-left:8px;vertical-align:middle}
+.dtag.hol{background:#fff3c4;color:#7a5b00}.dtag.off{background:#e6ecf5;color:#142641}.dtag.pend{background:#f1f3f6;color:#607088}
+.dnote{font-size:14px;line-height:1.45;border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.dnote.hol{background:#fff8dc;color:#5c4500;border:1px solid #f1d77a}
+.dnote.off{background:#eef2f8;color:#142641;border:1px solid #cfd8e6}
+.dnote.pend{background:#f6f7f9;color:#4a5872;border:1px dashed #c4ccd8}
+.dcard.dayoff{background:#f7f9fc}
+.tcard.hidden-pay{display:none}
+.ddate,.dhrs{white-space:nowrap}
+@media(max-width:600px){.dtitle{flex-wrap:wrap;row-gap:4px}.dtag{margin-left:0;font-size:11.5px}}
+</style>
 </head>
 <body><aside id="demo-toolbar" aria-label="Demo controls"><div><strong>⚡ OFFICE DEMO</strong><span>Fictional people · Changes stay in this browser · No real accounts or messages</span></div><div class="demo-controls"><label for="demo-person">View as</label><select id="demo-person"></select><button id="demo-reset">Reset demo</button><details><summary>What to try</summary><div class="demo-guide"><strong>Manager walkthrough</strong><p>Timesheets: view submitted work, approve it, or return it with a correction note. Expand the missing-submission list.</p><p>Workers: edit a hire date or annual vacation allowance. Pending Approval: review three new applicants.</p><p>Vacation Requests: approve/deny requests, edit an approved request, or decide a cancellation. Calendar: see overlapping leave.</p><strong>Worker walkthrough</strong><p>Switch to Phil A. Panel for a correction request, Meg A. Watt for a draft, Gus Fuse for a blank week, or Chip Circuit for a pending cancellation.</p><p>Try Quick Fill, save hours, submit a week, or request time off. Switch back to Connie Circuit to see the manager side.</p><p>Reset demo restores all fictional records. All dates are relative to today.</p></div></details></div></aside>
 <div id="loading"><div class="spin"></div><div style="font-size:.8rem;color:var(--mut)">Loading...</div></div>
@@ -374,9 +386,11 @@ thead th,.dtable th{font-size:12.5px}
       </div>
       <div class="dlist" id="dlist"></div>
       <div class="tbar">
-        <div class="tcard acc"><div class="tl">Total Hours</div><div class="tv" id="tot">0</div></div>
+        <div class="tcard acc"><div class="tl">Work hours</div><div class="tv" id="tot">0</div></div>
         <div class="tcard grn"><div class="tl">Regular (≤40h)</div><div class="tv" id="reg">0</div></div>
         <div class="tcard red"><div class="tl">Overtime (>40h)</div><div class="tv" id="ovt">0</div></div>
+        <div class="tcard hidden-pay" id="hol-card"><div class="tl">Holiday (paid)</div><div class="tv" id="holt">0</div></div>
+        <div class="tcard hidden-pay" id="vac-card"><div class="tl">Vacation (paid)</div><div class="tv" id="vact">0</div></div>
       </div>
       <div style="margin-bottom:1rem">
         <div class="stitle">Notes</div>
@@ -873,6 +887,7 @@ async function loadWeek(){
   if(ts){const{data:ents}=await sb.from('timesheet_entries').select('*').eq('timesheet_id',ts.id).order('day_index');entries=ents||[]}
   cEntries=entries;
   document.getElementById('wnotes').value=ts?.notes||'';
+  try{await loadDayInfo();}catch(e){cDayInfo=[];}
   renderDays();updateTotals();renderActs();updateWSBadge();
   isDirty=false;setSaveStatus(ts?(ts.status==='draft'?'saved':'locked'):'ready');
   loadMyVacations();
@@ -886,11 +901,12 @@ function renderDays(){
     const de=cEntries.filter(e=>e.day_index===d);
     const tot=de.reduce((s,e)=>s+(parseFloat(e.hours)||0),0);
     const codes=de.filter(e=>e.job_code).map(e=>e.job_code).join(', ');
+    const offLock=dayLockedOff(d),dayRO=isLocked||offLock;
     const card=document.createElement('div');
     card.id=`c${d}`;card.className=`dcard${tot>0?' hh':''}${(tot>0||de.length>0)?' exp':''}`;
     card.innerHTML=`
       <div class="dhead" onclick="togDay(${d})">
-        <div class="dtitle"><span class="dname">${DAYS[d]}</span><span class="ddate">${fmtShort(dd)}</span></div>
+        <div class="dtitle"><span class="dname">${DAYS[d]}</span><span class="ddate">${fmtShort(dd)}</span>${dayTag(d)}</div>
         <div class="dright">
           <span class="dcodes" id="pr${d}">${escHtml(codes)}</span>
           <span class="dhrs${tot===0?' z':''}" id="bd${d}">${tot>0?tot+' hrs':'—'}</span>
@@ -898,8 +914,9 @@ function renderDays(){
         </div>
       </div>
       <div class="dbody">
+        ${dayBanner(d,offLock&&!isLocked&&de.some(e=>parseFloat(e.hours)>0))}
         <div class="elist" id="el${d}"></div>
-        ${!isLocked?`
+        ${!dayRO?`
         <div style="display:flex;gap:6px;margin-bottom:4px">
           <button class="badd" onclick="addE(${d})" style="flex:1">+ Add job code</button>
           <button class="badd" onclick="openDayFill(${d})" style="flex:1;border-color:var(--acc);color:var(--acc)">⚡ Quick Fill</button>
@@ -919,8 +936,9 @@ function renderDays(){
         <div class="dsub" id="sb${d}"></div>
       </div>`;
     list.appendChild(card);
-    if(de.length>0)de.forEach(e=>addERow(d,e.job_code,e.description,e.hours,isLocked));
-    else if(!isLocked)addERow(d,'','','',false);
+    if(offLock)card.classList.add('dayoff');
+    if(de.length>0)de.forEach(e=>addERow(d,e.job_code,e.description,e.hours,dayRO));
+    else if(!dayRO)addERow(d,'','','',false);
     updSub(d);
   }
 }
@@ -941,7 +959,7 @@ function addERow(d,jc='',dc='',hrs='',ro=false){
   c.appendChild(div);
 }
 
-function addE(d){addERow(d,'','','',false);document.getElementById(`c${d}`).classList.add('exp')}
+function addE(d){if(dayLockedOff(d))return;addERow(d,'','','',false);document.getElementById(`c${d}`).classList.add('exp')}
 function togDay(d){document.getElementById(`c${d}`).classList.toggle('exp')}
 
 function updSub(d){
@@ -950,7 +968,7 @@ function updSub(d){
   // Locked (submitted/approved) weeks show hours as text, not inputs, so total them from the saved entries.
   let t=0;if(hrsInputs.length)hrsInputs.forEach(i=>t+=parseFloat(i.value)||0);else t=(cEntries||[]).filter(e=>e.day_index===d).reduce((s,e)=>s+(parseFloat(e.hours)||0),0);
   sb.innerHTML=t>0?`Day total: <strong>${t} hrs</strong>`:'';
-  const bd=document.getElementById(`bd${d}`);if(bd){bd.textContent=t>0?`${t} hrs`:'—';bd.className=`dhrs${t===0?' z':''}`}
+  const bd=document.getElementById(`bd${d}`);if(bd){const p=dayPaid(d);bd.textContent=t>0&&p?`${t} + ${p.hours} hrs`:t>0?`${t} hrs`:p?`${p.hours} hrs paid`:'—';bd.className=`dhrs${t===0&&!p?' z':''}`}
   const pr=document.getElementById(`pr${d}`);if(pr&&hrsInputs.length){const codes=Array.from(document.querySelectorAll(`.erow[data-day="${d}"] .jc`)).map(i=>i.value).filter(Boolean).join(', ');pr.textContent=codes}
   document.getElementById(`c${d}`)?.classList.toggle('hh',t>0);
 }
@@ -967,6 +985,9 @@ function updateTotals(){
   document.getElementById('tot').textContent=t;
   document.getElementById('reg').textContent=Math.min(t,40);
   document.getElementById('ovt').textContent=Math.max(0,t-40);
+  const pt=paidTotals();
+  document.getElementById('holt').textContent=pt.hol;document.getElementById('hol-card').classList.toggle('hidden-pay',!pt.hol);
+  document.getElementById('vact').textContent=pt.vac;document.getElementById('vac-card').classList.toggle('hidden-pay',!pt.vac);
   updDock();
 }
 function roleLabel(v){const m={apprentice:'Apprentice',journeyman:'Journeyman',master_electrician:'Master Electrician',helper:'Helper',foreman:'Foreman',manager:'Manager',worker:'Worker'};return m[v]||String(v||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
@@ -983,11 +1004,38 @@ function wTab(t){
   else{h.textContent='My timesheet';updDue();}
   window.scrollTo(0,0);
 }
+let cDayInfo=[];
+async function loadDayInfo(){
+  cDayInfo=Array.from({length:7},()=>({}));
+  const ws=isoLocal(new Date(cWeek)),we=new Date(cWeek);we.setDate(we.getDate()+6);const wes=isoLocal(we);
+  const [h,v]=await Promise.all([
+    sb.from('company_holidays').select('*').gte('holiday_date',ws).lte('holiday_date',wes),
+    sb.from('vacation_requests').select('*').eq('user_id',cUser.id).lte('start_date',wes).gte('end_date',ws).in('status',['approved','pending'])
+  ]);
+  for(let d=0;d<7;d++){
+    const dt=new Date(cWeek);dt.setDate(dt.getDate()+d);const iso=isoLocal(dt),info=cDayInfo[d];
+    info.weekend=dt.getDay()===0||dt.getDay()===6;
+    const hol=(h.data||[]).find(x=>x.holiday_date===iso);if(hol)info.holiday={name:hol.name,hours:Number(hol.hours)||0};
+    for(const r of (v.data||[])){if(iso<r.start_date||iso>r.end_date)continue;if(r.status==='approved')info.off={type:r.request_type||'vacation'};else info.pending=true;}
+  }
+}
+function dayLockedOff(d){return !!(cDayInfo[d]||{}).off}
+function dayPaid(d){const i=cDayInfo[d]||{};if(i.holiday&&i.holiday.hours>0)return{kind:'holiday',hours:i.holiday.hours};if(i.off&&['vacation','pto'].includes(i.off.type)&&!i.weekend)return{kind:'vacation',hours:8};return null}
+function paidTotals(){let hol=0,vac=0;for(let d=0;d<7;d++){const p=dayPaid(d);if(p?.kind==='holiday')hol+=p.hours;if(p?.kind==='vacation')vac+=p.hours;}return{hol,vac}}
+function dayTag(d){const i=cDayInfo[d]||{};if(i.holiday)return'<span class="dtag hol">Holiday</span>';if(i.off)return'<span class="dtag off">'+escHtml(leaveLabel(i.off.type))+'</span>';if(i.pending)return'<span class="dtag pend">Time off requested</span>';return''}
+function dayBanner(d,hasOldHours){
+  const i=cDayInfo[d]||{},p=dayPaid(d);let out='';
+  if(i.holiday)out+='<div class="dnote hol"><strong>'+escHtml(i.holiday.name)+'</strong>: paid holiday, '+escHtml(i.holiday.hours)+' hrs paid.'+(i.off?'':' If you were called in, add the hours you worked below.')+'</div>';
+  if(i.off){const paid=p?.kind==='vacation';out+='<div class="dnote off"><strong>'+escHtml(leaveLabel(i.off.type))+'</strong>'+(paid?', 8 hrs paid.':i.holiday&&['vacation','pto'].includes(i.off.type)?'. Counted as the holiday, not a vacation day.':['vacation','pto'].includes(i.off.type)&&i.weekend?'. Weekends are not paid.':', no pay.')+' This day is approved time off, so work hours can\'t be entered. To work it, ask your manager to cancel the time off first.'+(hasOldHours?' Hours entered here before the approval will be removed when you save.':'')+'</div>';}
+  else if(i.pending)out+='<div class="dnote pend">You asked for time off on this day. It\'s waiting for your manager.</div>';
+  return out;
+}
 function updDock(){
   const tot=document.getElementById('dk-tot');if(!tot)return;
-  const t=parseFloat(document.getElementById('tot')?.textContent)||0,ot=Math.max(0,t-40);
-  tot.textContent=t;
-  document.getElementById('dk-lbl').innerHTML=ot>0?'this week, <b>'+ot+' overtime</b>':'this week';
+  const t=parseFloat(document.getElementById('tot')?.textContent)||0,ot=Math.max(0,t-40),pt=paidTotals(),paid=pt.hol+pt.vac;
+  tot.textContent=t+paid;
+  const parts=[];if(paid){parts.push(t+' work');if(pt.hol)parts.push(pt.hol+' holiday');if(pt.vac)parts.push(pt.vac+' vacation');}
+  document.getElementById('dk-lbl').innerHTML=(parts.length?escHtml(parts.join(' + ')):'this week')+(ot>0?', <b>'+ot+' overtime</b>':'');
   const act=document.getElementById('dk-act'),s=cTS?.status||'draft';
   if(s==='draft')act.innerHTML='<button type="button" onclick="subTS()">'+(cTS?.correction_note?'Resubmit week':'Submit week')+'</button>';
   else act.innerHTML='<span class="dk-state">'+(s==='approved'?'Approved':'Submitted')+'</span>';
@@ -1930,6 +1978,7 @@ async function copyDayFromTeammate(d,userId){
 }
 
 function applyDayEntries(d, ents){
+  if(dayLockedOff(d))return toast('This day is approved time off, so hours can\'t be added.','er');
   // Clear existing entries for this day
   document.getElementById(`el${d}`).innerHTML='';
   // Add copied entries
